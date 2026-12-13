@@ -1,6 +1,18 @@
 # Product HW 2 — Tripwise
 
-Reference materials for a clickable prototype of an international-trip planner that considers visa and transit requirements.
+Clickable local prototype and reference materials for an international-trip planner that considers visa and transit requirements.
+
+## Run locally
+
+Open `index.html` in a browser, or run:
+
+```bash
+python3 -m http.server 4173
+```
+
+Then open `http://127.0.0.1:4173`.
+
+The prototype includes search, validation, empty results, route details, sign-in, saved trips, editing, exit confirmation, deletion confirmation, warnings, and a traveller profile. It is intentionally local-only: no site is deployed.
 
 ## References
 
