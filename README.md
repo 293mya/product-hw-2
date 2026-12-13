@@ -4,6 +4,8 @@ Clickable local prototype and reference materials for an international-trip plan
 
 ## Run locally
 
+### [Open the prototype](./index.html)
+
 Open `index.html` in a browser, or run:
 
 ```bash
