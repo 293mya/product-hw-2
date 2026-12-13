@@ -26,10 +26,10 @@ Then open `http://127.0.0.1:4173`.
 
 The prototype includes search, validation, empty results, route details, sign-in, saved trips, editing, exit confirmation, deletion confirmation, warnings, and a traveller profile. It is intentionally local-only: no site is deployed.
 
-## References
+## Materials
 
-- `references/tripwise-action-logic.png` — detailed user-flow logic, including validation, empty states, saved trips, editing, exit confirmation, and deletion.
-- `references/tripwise-wireframes-overview.png` — low-fidelity wireframes for the core prototype screens.
+- `wireframes/core-route-search.png` — detailed black-and-white mobile wireframes for the selected HW2 path.
+- `references/tripwise-action-logic.png` — the full application-logic tree, including additional branches and states.
 - The corresponding `.svg` files are editable source versions.
 
 ## Wireframes
@@ -38,11 +38,11 @@ The prototype includes search, validation, empty results, route details, sign-in
 
 The key HW2 scenario is limited to this flow: search → compare results → open route details → register if necessary → save → view or edit a saved route. Empty states and form errors are included because they affect the user journey.
 
-## Application logic
+## Логика приложения
 
 ![Full application logic](references/tripwise-action-logic.png)
 
-This diagram describes the logic of the whole application, including saved trips, warnings, profile data, editing, and deletion. The HW2 prototype uses only the main route-search flow described above.
+Это дерево показывает логику всего приложения: поиск, проверки, пустые состояния, сохранённые маршруты, редактирование, выход и удаление. В рамках HW2 мы реализуем только главный путь поиска маршрута, показанный в блоке Wireframes выше.
 
 ## Figma
 
