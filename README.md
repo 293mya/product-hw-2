@@ -46,9 +46,9 @@ The key HW2 scenario is limited to this flow: search → compare results → ope
 
 ## Designed screens
 
-![Designed Tripwise screens](designs/key-route-flow.png)
+![Detailed designed Tripwise screens](designs/detailed-key-route-flow.png)
 
-Detailed mobile UI for the selected HW2 path. The screens use the Tripwise navy, blue, and yellow palette and include route search, comparison, route details, registration, saved routes, an empty state, route editing, and the back-without-saving confirmation.
+Detailed mobile UI and transition map for the selected HW2 path. The screens use the Tripwise navy, blue, and yellow palette. They show a door-to-door itinerary with taxi, flight, and metro segments; a per-segment price breakdown; transport alternatives with route recalculation; separate sign-in and registration states; saved-route details; and the back-without-saving confirmation. Every arrow states the tap and the destination screen.
 
 ## Figma
 
