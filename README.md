@@ -1,57 +1,67 @@
-# Product HW 2 — Tripwise
+# Tripwise — Product HW 2
 
-Clickable local prototype and reference materials for an international-trip planner that considers visa and transit requirements.
+[Open the clickable prototype](https://293mya.github.io/product-hw-2/)
 
-## HW2 scope
+Tripwise helps travellers compare international door-to-door routes and understand visa and transit requirements before they save a trip.
 
-### Product feature
+## The problem
 
-Search, compare, and save an international route with visa and transit requirements.
+Planning an international trip is difficult when a traveller must compare several carriers, prices, durations, transfers, and entry requirements. Tripwise puts those decisions in one route flow.
 
-### Problem
+## Selected feature
 
-Planning an international trip is difficult when a traveller must compare routes from several carriers and check whether each option is compatible with visa and transit requirements. Tripwise helps travellers compare alternatives by price, duration, and number of transfers, then shows entry requirements before they save a selected route.
+This homework focuses on one core feature: search, compare, customise, and save an international route.
 
-## Run locally
+## Clickable prototype
 
-### [Open the prototype](./index.html)
+[Launch Tripwise](https://293mya.github.io/product-hw-2/)
 
-Open `index.html` in a browser, or run:
+The prototype demonstrates the following path:
 
-```bash
-python3 -m http.server 4173
-```
+1. Enter a departure point, destination, and date.
+2. Compare route options by price, duration, transfers, and segments.
+3. Open a route with door-to-door details.
+4. Change a transport segment and review the updated total.
+5. Sign in or create an account to save the route.
+6. Open, edit, or delete the saved trip.
+7. Exit editing safely with a confirmation dialog.
 
-Then open `http://127.0.0.1:4173`.
+It also includes validation, empty-result, empty-saved-trip, deletion-confirmation, and sign-out states.
 
-The prototype includes search, validation, empty results, route details, sign-in, saved trips, editing, exit confirmation, deletion confirmation, warnings, and a traveller profile. It is intentionally local-only: no site is deployed.
+## Product logic
 
-## Materials
+![Application logic](references/application-logic.png)
 
-- `wireframes/core-route-search.png` — detailed black-and-white mobile wireframes for the selected HW2 path.
-- `references/application-logic.png` — the full application-logic tree, including additional branches and states.
-- The corresponding `.svg` files are editable source versions.
+This diagram describes the full Tripwise product: route search, validation, empty states, saved trips, editing, exit confirmation, deletion, alerts, and profile information. The clickable prototype concentrates on the route-search path above.
+
+[Open the editable logic diagram](references/application-logic.svg)
 
 ## Wireframes
 
 ![Core route-search wireframes](wireframes/core-route-search.png)
 
-The key HW2 scenario is limited to this flow: search → compare results → open route details → register if necessary → save → view or edit a saved route. Empty states and form errors are included because they affect the user journey.
+These black-and-white mobile wireframes define the primary flow and its critical states before visual design.
 
-## Логика приложения
-
-![Логика приложения](references/application-logic.png)
-
-Это дерево показывает логику всего приложения: поиск, проверки, пустые состояния, сохранённые маршруты, редактирование, выход и удаление. В рамках HW2 мы реализуем только главный путь поиска маршрута, показанный в блоке Wireframes выше.
+[Open the editable wireframes](wireframes/core-route-search.svg)
 
 ## Designed screens
 
 ![Detailed designed Tripwise screens](designs/detailed-key-route-flow.png)
 
-Detailed mobile UI and transition map for the selected HW2 path. The screens use the Tripwise navy, blue, and yellow palette. They show a door-to-door itinerary with taxi, flight, and metro segments; a per-segment price breakdown; transport alternatives with route recalculation; separate sign-in and registration states; saved-route details; and the back-without-saving confirmation. Every arrow states the tap and the destination screen.
+The detailed UI uses the Tripwise navy, blue, and yellow palette. It shows taxi, flight, and metro segments; a price breakdown; transport alternatives; sign-in and registration; saved-trip details; and the confirmation shown when a traveller leaves an unsaved edit.
+
+[Open the editable screen map](designs/detailed-key-route-flow.svg)
+
+## Run locally
+
+Open index.html in a browser, or start a local server:
+
+    python3 -m http.server 4173
+
+Then visit http://127.0.0.1:4173.
 
 ## Figma
 
-The working Figma file contains the prototype screens and wireframes.
+The Figma source file contains the project screens and wireframes:
 
 https://www.figma.com/design/K4M9QpzgyoUqjDQsLtEiQT

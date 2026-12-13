@@ -1,25 +1,25 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tripwise — прототип</title>
+    <title>Tripwise — Clickable prototype</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="app-shell">
-      <aside class="sidebar" aria-label="Навигация">
+      <aside class="sidebar" aria-label="Main navigation">
         <a class="brand" href="#search" data-route="search">tripwise</a>
-        <p>Маршруты без сюрпризов</p>
+        <p>Routes without surprises</p>
         <nav>
-          <button data-route="search">⌕ <span>Поиск</span></button>
-          <button data-route="trips">♡ <span>Поездки</span></button>
-          <button data-route="alerts">⚠ <span>Предупреждения</span></button>
-          <button data-route="profile">◉ <span>Профиль</span></button>
+          <button data-route="search">⌕ <span>Search</span></button>
+          <button data-route="trips">♡ <span>My trips</span></button>
+          <button data-route="alerts">⚠ <span>Alerts</span></button>
+          <button data-route="profile">◉ <span>Profile</span></button>
           <button data-route="wireframes">▦ <span>Wireframes</span></button>
-          <button data-route="design">✦ <span>Готовый дизайн</span></button>
+          <button data-route="design">✦ <span>Design screens</span></button>
         </nav>
-        <div class="sidebar-bottom"><span id="user-status">Гость</span><button class="link-button" data-action="logout">Выйти</button></div>
+        <div class="sidebar-bottom"><span id="user-status">Guest</span><button class="link-button" data-action="logout">Sign out</button></div>
       </aside>
       <main id="app" class="content" aria-live="polite"></main>
     </div>
