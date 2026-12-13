@@ -44,6 +44,12 @@ The key HW2 scenario is limited to this flow: search → compare results → ope
 
 Это дерево показывает логику всего приложения: поиск, проверки, пустые состояния, сохранённые маршруты, редактирование, выход и удаление. В рамках HW2 мы реализуем только главный путь поиска маршрута, показанный в блоке Wireframes выше.
 
+## Designed screens
+
+![Designed Tripwise screens](designs/key-route-flow.png)
+
+Detailed mobile UI for the selected HW2 path. The screens use the Tripwise navy, blue, and yellow palette and include route search, comparison, route details, registration, saved routes, an empty state, route editing, and the back-without-saving confirmation.
+
 ## Figma
 
 The working Figma file contains the prototype screens and wireframes.
