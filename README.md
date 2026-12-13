@@ -16,6 +16,8 @@ This homework focuses on one core feature: search, compare, customise, and save 
 
 [Launch Tripwise](https://tripwise-product-hw2.mmayyyyyyy.chatgpt.site)
 
+This is a working HTML, CSS, and JavaScript prototype, not a Figma-only mockup.
+
 The prototype demonstrates the following path:
 
 1. Enter a departure point, destination, and date.
