@@ -1,6 +1,6 @@
 # Tripwise — Product HW 2
 
-[Open the clickable prototype](https://293mya.github.io/product-hw-2/)
+[Open the clickable prototype](https://tripwise-product-hw2.mmayyyyyyy.chatgpt.site)
 
 Tripwise helps travellers compare international door-to-door routes and understand visa and transit requirements before they save a trip.
 
@@ -14,7 +14,7 @@ This homework focuses on one core feature: search, compare, customise, and save 
 
 ## Clickable prototype
 
-[Launch Tripwise](https://293mya.github.io/product-hw-2/)
+[Launch Tripwise](https://tripwise-product-hw2.mmayyyyyyy.chatgpt.site)
 
 The prototype demonstrates the following path:
 
