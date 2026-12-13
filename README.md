@@ -28,6 +28,16 @@ The prototype demonstrates the following path:
 
 It also includes validation, empty-result, empty-saved-trip, deletion-confirmation, and sign-out states.
 
+## Usability testing tasks
+
+Ask each participant to speak aloud while completing the tasks. Do not explain where controls are located.
+
+1. **Find and compare a route.** Plan a trip from Moscow to Paris for 12 June. Compare the available routes and open the option that you consider the best value. Explain what information influenced your choice.
+
+2. **Change one transport segment.** In the selected route, replace the airport taxi with the airport bus. Check the new route duration and total price. Tell us whether you understand what changed and why.
+
+3. **Save and safely edit a trip.** Save the route. If you do not have an account, create one; otherwise, sign in. Open the saved trip, start editing it, then try to leave without saving. Explain what you expect each option in the confirmation dialog to do.
+
 ## Product logic
 
 ![Application logic](references/application-logic.png)
