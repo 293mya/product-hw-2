@@ -32,11 +32,11 @@ It also includes validation, empty-result, empty-saved-trip, deletion-confirmati
 
 Ask each participant to speak aloud while completing the tasks. Do not explain where controls are located.
 
-1. **Find and compare a route.** Plan a trip from Moscow to Paris for 12 June. Compare the available routes and open the option that you consider the best value. Explain what information influenced your choice.
+1. **Provide travel and passport details.** Plan a trip from Moscow to Paris for 12 June. Add your citizenship and passport issuing country, then compare the route options. Choose the option you consider the best value and explain why.
 
-2. **Change one transport segment.** In the selected route, replace the airport taxi with the airport bus. Check the new route duration and total price. Tell us whether you understand what changed and why.
+2. **Understand a complete route.** Open the selected route. Find the airport transfer, both flight segments, and the metro trip to the hotel. Explain the total price, total duration, and visa or transit status.
 
-3. **Save and safely edit a trip.** Save the route. If you do not have an account, create one; otherwise, sign in. Open the saved trip, start editing it, then try to leave without saving. Explain what you expect each option in the confirmation dialog to do.
+3. **Change and confirm a saved route.** Save the route, then open it from My trips. Change one segment, such as the airport taxi to the airport bus. Review the updated price and duration, then either confirm Save changes or discard the update. Explain what you expect each choice to do.
 
 ## Product logic
 
