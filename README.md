@@ -29,7 +29,7 @@ The prototype includes search, validation, empty results, route details, sign-in
 ## Materials
 
 - `wireframes/core-route-search.png` — detailed black-and-white mobile wireframes for the selected HW2 path.
-- `references/tripwise-action-logic.png` — the full application-logic tree, including additional branches and states.
+- `references/application-logic.png` — the full application-logic tree, including additional branches and states.
 - The corresponding `.svg` files are editable source versions.
 
 ## Wireframes
@@ -40,7 +40,7 @@ The key HW2 scenario is limited to this flow: search → compare results → ope
 
 ## Логика приложения
 
-![Full application logic](references/tripwise-action-logic.png)
+![Логика приложения](references/application-logic.png)
 
 Это дерево показывает логику всего приложения: поиск, проверки, пустые состояния, сохранённые маршруты, редактирование, выход и удаление. В рамках HW2 мы реализуем только главный путь поиска маршрута, показанный в блоке Wireframes выше.
 

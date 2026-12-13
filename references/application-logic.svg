@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1800" viewBox="0 0 1800 1800">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M1 1L8 4L1 7" fill="none" stroke="#334155" stroke-width="1.5"/></marker>
+    <style>
+      text{font-family:Arial,sans-serif;fill:#172033}.title{font-size:32px;font-weight:700}.h{font-size:18px;font-weight:700}.t{font-size:14px}.s{font-size:12px;fill:#475569}.n{stroke:#64748b;stroke-width:2;rx:14}.blue{fill:#eff6ff}.yellow{fill:#fef3c7}.purple{fill:#f5f3ff}.green{fill:#dcfce7}.red{fill:#fee2e2}.line{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#a)}
+    </style>
+  </defs>
+  <text x="50" y="55" class="title">Tripwise — подробная логика кликабельного прототипа</text>
+  <text x="50" y="84" class="s">Поиск · пустые состояния · сохранение · просмотр поездки · редактирование · выход · удаление</text>
+
+  <g transform="translate(70,130)"><rect width="250" height="84" class="n blue"/><text x="70" y="35" class="h">Главный экран</text><text x="40" y="61" class="t">4 раздела навигации</text></g>
+  <g transform="translate(430,130)"><rect width="250" height="84" class="n blue"/><text x="91" y="35" class="h">Поиск</text><text x="35" y="61" class="t">Откуда · куда · дата</text></g>
+  <g transform="translate(790,130)"><rect width="250" height="84" class="n yellow"/><text x="42" y="35" class="h">Проверка формы</text><text x="35" y="61" class="t">Ошибки у обязательных полей</text></g>
+  <g transform="translate(1150,130)"><rect width="250" height="84" class="n blue"/><text x="54" y="35" class="h">Результаты</text><text x="29" y="61" class="t">Карточки или пустое состояние</text></g>
+  <g transform="translate(1510,130)"><rect width="220" height="84" class="n blue"/><text x="33" y="35" class="h">Детали</text><text x="22" y="61" class="t">Требования и сохранить</text></g>
+  <path d="M320 172H430M680 172H790M1040 172H1150M1400 172H1510" class="line"/>
+
+  <g transform="translate(790,280)"><rect width="250" height="92" class="n red"/><text x="60" y="35" class="h">Ошибка формы</text><text x="32" y="61" class="t">Показать текст рядом с полем</text><text x="32" y="80" class="s">Пользователь исправляет данные</text></g>
+  <path d="M915 214V280" class="line"/><text x="928" y="252" class="s">нет</text>
+  <g transform="translate(1150,280)"><rect width="250" height="92" class="n yellow"/><text x="48" y="35" class="h">Пустые результаты</text><text x="30" y="61" class="t">«Маршруты не найдены»</text><text x="30" y="80" class="s">Кнопка «Изменить параметры»</text></g>
+  <path d="M1275 214V280" class="line"/><text x="1288" y="252" class="s">нет</text>
+  <g transform="translate(1510,280)"><rect width="220" height="92" class="n yellow"/><text x="42" y="35" class="h">Требования</text><text x="24" y="61" class="t">Виза · транзит · источник</text><text x="24" y="80" class="s">Статус и дата проверки</text></g>
+  <path d="M1620 214V280" class="line"/>
+
+  <text x="70" y="470" class="title">Сохранённая поездка</text>
+  <g transform="translate(70,510)"><rect width="250" height="96" class="n blue"/><text x="65" y="35" class="h">Мои поездки</text><text x="28" y="61" class="t">Проверить наличие карточек</text><text x="28" y="80" class="s">Раздел только для авторизованного</text></g>
+  <g transform="translate(430,510)"><rect width="250" height="96" class="n yellow"/><text x="57" y="35" class="h">Пустое состояние</text><text x="29" y="61" class="t">«Сохранённых поездок пока нет»</text><text x="29" y="80" class="s">Кнопка «Найти маршрут»</text></g>
+  <g transform="translate(790,510)"><rect width="250" height="96" class="n blue"/><text x="65" y="35" class="h">Список поездок</text><text x="29" y="61" class="t">Открыть · редактировать · удалить</text><text x="29" y="80" class="s">Карточка: дата, цена, статус</text></g>
+  <g transform="translate(1150,510)"><rect width="250" height="96" class="n blue"/><text x="60" y="35" class="h">Просмотр деталей</text><text x="29" y="61" class="t">Участки маршрута и требования</text><text x="29" y="80" class="s">Назад · редактировать · удалить</text></g>
+  <g transform="translate(1510,510)"><rect width="220" height="96" class="n purple"/><text x="25" y="35" class="h">Редактирование</text><text x="21" y="61" class="t">Альтернативный транспорт</text><text x="21" y="80" class="s">Пересчёт цены и виз</text></g>
+  <path d="M320 558H430M680 558H790M1040 558H1150M1400 558H1510" class="line"/>
+  <text x="343" y="545" class="s">нет</text><text x="704" y="545" class="s">да</text><text x="1064" y="545" class="s">открыть</text><text x="1424" y="545" class="s">ред.</text>
+
+  <g transform="translate(790,690)"><rect width="250" height="94" class="n yellow"/><text x="54" y="35" class="h">Нажали «Назад»</text><text x="28" y="61" class="t">Есть несохранённые изменения?</text><text x="28" y="80" class="s">Также при переходе в другое меню</text></g>
+  <path d="M1620 606L915 690" class="line"/>
+  <g transform="translate(430,850)"><rect width="250" height="94" class="n purple"/><text x="85" y="35" class="h">Остаться</text><text x="37" y="61" class="t">Вернуться к редактированию</text><text x="37" y="80" class="s">Изменения не теряются</text></g>
+  <g transform="translate(790,850)"><rect width="250" height="94" class="n red"/><text x="56" y="35" class="h">Выйти без сохранения</text><text x="35" y="61" class="t">Отменить изменения</text><text x="35" y="80" class="s">Вернуться в просмотр поездки</text></g>
+  <g transform="translate(1150,850)"><rect width="250" height="94" class="n green"/><text x="51" y="35" class="h">Сохранить изменения</text><text x="30" y="61" class="t">Обновить маршрут и требования</text><text x="30" y="80" class="s">Вернуться в просмотр деталей</text></g>
+  <path d="M915 784L555 850M915 784V850M915 784L1275 850" class="line"/>
+  <text x="650" y="820" class="s">остаться</text><text x="930" y="820" class="s">выйти</text><text x="1130" y="820" class="s">сохранить</text>
+
+  <g transform="translate(1510,850)"><rect width="220" height="94" class="n red"/><text x="52" y="35" class="h">Удалить поездку?</text><text x="20" y="61" class="t">Диалог: удалить / отмена</text><text x="20" y="80" class="s">Удаляются предупреждения</text></g>
+  <g transform="translate(1510,1010)"><rect width="220" height="94" class="n yellow"/><text x="48" y="35" class="h">После удаления</text><text x="18" y="61" class="t">Список или пустое состояние</text><text x="18" y="80" class="s">Если карточек больше нет</text></g>
+  <path d="M1620 606V850M1620 944V1010" class="line"/>
+
+  <text x="70" y="1210" class="title">Таблица состояний для реализации прототипа</text>
+  <g transform="translate(70,1250)">
+    <rect x="0" y="0" width="290" height="44" class="n blue"/><rect x="290" y="0" width="420" height="44" class="n blue"/><rect x="710" y="0" width="420" height="44" class="n blue"/><rect x="1130" y="0" width="560" height="44" class="n blue"/>
+    <text x="18" y="28" class="h">Экран</text><text x="308" y="28" class="h">Действия</text><text x="728" y="28" class="h">Результат</text><text x="1148" y="28" class="h">Переход</text>
+    <g class="t">
+      <text x="18" y="85">Поиск</text><text x="308" y="85">Найти маршрут, назад</text><text x="728" y="85">Валидация полей</text><text x="1148" y="85">Результаты или ошибка</text>
+      <text x="18" y="130">Пустые результаты</text><text x="308" y="130">Изменить параметры</text><text x="728" y="130">Сохранить введённые значения</text><text x="1148" y="130">Поиск</text>
+      <text x="18" y="175">Список поездок</text><text x="308" y="175">Открыть, редактировать, удалить</text><text x="728" y="175">Карточка или пустое состояние</text><text x="1148" y="175">Детали, редактирование, диалог</text>
+      <text x="18" y="220">Детали поездки</text><text x="308" y="220">Назад, редактировать, удалить</text><text x="728" y="220">Просмотр данных и требований</text><text x="1148" y="220">Список, редактирование, диалог</text>
+      <text x="18" y="265">Редактирование</text><text x="308" y="265">Сохранить, назад</text><text x="728" y="265">Пересчёт цены, времени, виз</text><text x="1148" y="265">Детали или подтверждение выхода</text>
+      <text x="18" y="310">Диалог выхода</text><text x="308" y="310">Остаться, выйти без сохранения</text><text x="728" y="310">Сохранить или отменить изменения</text><text x="1148" y="310">Редактирование или детали</text>
+      <text x="18" y="355">Диалог удаления</text><text x="308" y="355">Удалить, отмена</text><text x="728" y="355">Удалить поездку и предупреждения</text><text x="1148" y="355">Список или пустое состояние</text>
+    </g>
+    <path d="M0 44H1690M0 90H1690M0 135H1690M0 180H1690M0 225H1690M0 270H1690M0 315H1690M0 360H1690M290 0V360M710 0V360M1130 0V360" stroke="#94a3b8" stroke-width="1" fill="none"/>
+  </g>
+</svg>
