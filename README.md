@@ -71,6 +71,8 @@ The currently supported country set is **Brazil, Argentina, and India**. The gra
 
 ## Visa database and accounts
 
+The free Supabase demo project is now provisioned with the versioned schema in [`supabase/migrations/20261216_tripwise_profiles_and_visa_rules.sql`](supabase/migrations/20261216_tripwise_profiles_and_visa_rules.sql). It contains a private `profiles` table protected by Row Level Security and a read-only `visa_rules` screening table with Brazil, Argentina, and India seed records.
+
 The project now includes two small, dependency-free server-side data layers:
 
 - [`data/visaRules.json`](data/visaRules.json) is a versioned screening dataset for Brazil, Chile, and Argentina. Every country record contains rule identifiers, conditions, official source URLs, and `lastVerified`. It is deliberately conservative: where nationality-specific logic is not modelled, it returns **check nationality** instead of claiming a visa result.
