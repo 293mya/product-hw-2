@@ -68,7 +68,25 @@ The dataset is intentionally limited and uses demonstrative prices and transfer 
 ```bash
 npm test       # runs graph-search and rule tests
 npm run demo   # prints a São Paulo → Santiago itinerary
+npm start      # serves POST /api/routes on http://127.0.0.1:3000
 ```
+
+### Route API contract
+
+`POST /api/routes` is a dependency-free local API over the graph engine. Example body:
+
+```json
+{
+  "origin": "SAO_PAULO",
+  "destination": "SANTIAGO",
+  "departureTime": 480,
+  "citizenship": "India",
+  "passportExpiryDays": 220,
+  "hasTravelInsurance": false
+}
+```
+
+The response contains distinct route alternatives, each leg's provider and booking URL when known, totals, timing, and entry/document warnings. The current schedule is intentionally demo data; provider adapters replace `demoNetwork` when live integrations are added.
 
 ## Usability testing tasks
 

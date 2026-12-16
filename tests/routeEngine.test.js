@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createNetwork, evaluateEntryRules, findRoute, nextDeparture, paretoRoutes } = require('../src/routeEngine');
+const { searchRoutes } = require('../src/routeService');
 
 const network = createNetwork([
   { id: 'fast-a-b', from: 'A', to: 'B', mode: 'flight', departureMinutes: 9 * 60, durationMinutes: 60, price: 120 },
@@ -39,4 +40,12 @@ test('returns document warnings without making an immigration decision', () => {
   const warnings = evaluateEntryRules({ destinationCountry: 'Chile', citizenship: 'India', passportExpiryDays: 100 });
   assert.equal(warnings.some(warning => warning.type === 'visa'), true);
   assert.equal(warnings.some(warning => warning.type === 'passport'), true);
+});
+
+test('exposes a UI-ready route-search response', () => {
+  const result = searchRoutes({ origin: 'SAO_PAULO', destination: 'SANTIAGO', citizenship: 'India', passportExpiryDays: 220 });
+  assert.equal(result.error, undefined);
+  assert.ok(result.routes.length >= 2);
+  assert.equal(result.routes[0].legs[0].mode, 'taxi');
+  assert.equal(result.warnings.some(warning => warning.type === 'visa'), true);
 });
