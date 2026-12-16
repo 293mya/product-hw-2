@@ -63,6 +63,29 @@ The current build includes a tested, standalone technical proof of concept in [`
 
 The dataset is intentionally limited and uses demonstrative prices and transfer estimates. The route computation, segment replacement, and recalculation are real browser-side logic. In production, the same engine would receive live edges from flight, rail, bus and local-transfer provider adapters.
 
+## Visa database and accounts
+
+The project now includes two small, dependency-free server-side data layers:
+
+- [`data/visaRules.json`](data/visaRules.json) is a versioned screening dataset for Brazil, Chile, and Argentina. Every country record contains rule identifiers, conditions, official source URLs, and `lastVerified`. It is deliberately conservative: where nationality-specific logic is not modelled, it returns **check nationality** instead of claiming a visa result.
+- Runtime account files (`data/users.json`, `data/sessions.json`, `data/resetTokens.json`) are excluded from git. Passwords are stored with random-salt Node `scrypt` hashes; the traveller profile intentionally stores no passport number, scan, or biometric data.
+
+Available endpoints:
+
+```text
+POST /api/visa/check
+GET  /api/visa/countries
+POST /api/auth/register
+POST /api/auth/login
+POST /api/auth/logout
+GET  /api/auth/me
+POST /api/auth/request-password-reset
+POST /api/auth/reset-password
+PUT  /api/profile
+```
+
+Google login is intentionally not simulated. `POST /api/auth/google` reports that a real OAuth client ID and redirect URI must be configured first; no third-party login occurs until those credentials exist.
+
 ## Run the route engine
 
 ```bash

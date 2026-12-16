@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "disclaimer": "This is a course-project screening dataset, not an immigration decision. Always verify with the official source before travel.",
+  "countries": [
+    {
+      "countryCode": "BR",
+      "countryName": "Brazil",
+      "lastVerified": "2026-12-16",
+      "sources": [
+        { "label": "Brazilian Ministry of Foreign Affairs — visa types", "url": "https://www.gov.br/mre/pt-br/embaixada-talin/english/consular-services/visa/types-of-visas" },
+        { "label": "Brazil migration regulation — airside transit", "url": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/decreto/d9199.htm" }
+      ],
+      "rules": [
+        {
+          "id": "BR-AIRSIDE-TRANSIT",
+          "kind": "transit",
+          "when": { "airsideOnly": true, "leavesInternationalTransitArea": false },
+          "result": "no_visitor_visa_required",
+          "message": "Brazilian visitor visa is not required for an airside stop or connection when the traveller does not leave the international transit area.",
+          "actionUrl": "https://www.gov.br/pt-br/servicos/obter-visto-para-viajar-ao-brasil"
+        },
+        {
+          "id": "BR-ENTRY-SCREENING",
+          "kind": "entry",
+          "when": {},
+          "result": "check_nationality",
+          "message": "Visitor-visa need depends on nationality, purpose and stay. Check the Brazilian consulate instructions for the traveller's nationality.",
+          "actionUrl": "https://www.gov.br/pt-br/servicos/obter-visto-para-viajar-ao-brasil"
+        }
+      ]
+    },
+    {
+      "countryCode": "CL",
+      "countryName": "Chile",
+      "lastVerified": "2026-12-16",
+      "sources": [
+        { "label": "Chile National Migration Service — temporary stay", "url": "https://www-pre.serviciomigraciones.cl/permanencia-transitoria/subcategorias/turistas/" },
+        { "label": "Chile National Migration Service — travel documents", "url": "https://serviciomigraciones.cl/wp-content/uploads/2025/07/Guia-5-Documentos-viaje-Chile.pdf" }
+      ],
+      "rules": [
+        {
+          "id": "CL-ENTRY-SCREENING",
+          "kind": "entry",
+          "when": {},
+          "result": "check_nationality",
+          "message": "Chile waives prior authorization for many nationalities, but some nationalities require prior consular authorization or a visa. Verify before booking.",
+          "actionUrl": "https://www-pre.serviciomigraciones.cl/preguntas-frecuentes/"
+        },
+        {
+          "id": "CL-PASSPORT-WARNING",
+          "kind": "document",
+          "when": { "passportExpiryDaysBelow": 180 },
+          "result": "passport_warning",
+          "message": "Passport validity may affect boarding and entry. Confirm the exact requirement with the Chilean consulate.",
+          "actionUrl": "https://serviciomigraciones.cl/"
+        }
+      ]
+    },
+    {
+      "countryCode": "AR",
+      "countryName": "Argentina",
+      "lastVerified": "2026-12-16",
+      "sources": [
+        { "label": "Argentine Ministry of Foreign Affairs — tourist visa", "url": "https://cancilleria.gob.ar/en/services/visa/tourist-visa" },
+        { "label": "Argentine transit visa category", "url": "https://csigo.cancilleria.gob.ar/userfiles/art24B1PASAJEROENTRANSITO.pdf" }
+      ],
+      "rules": [
+        {
+          "id": "AR-TRANSIT-SCREENING",
+          "kind": "transit",
+          "when": {},
+          "result": "check_nationality",
+          "message": "Argentina has a transit visa category. Confirm whether an airside connection is exempt for the traveller's nationality and itinerary.",
+          "actionUrl": "https://cancilleria.gob.ar/en/services/visa"
+        },
+        {
+          "id": "AR-TOURIST-PASSPORT",
+          "kind": "document",
+          "when": { "passportExpiryDaysBelow": 180 },
+          "result": "passport_warning",
+          "message": "Argentina's tourist-visa page lists a passport valid for at least six months for visa applicants. Check the current rule for your nationality.",
+          "actionUrl": "https://cancilleria.gob.ar/en/services/visa/tourist-visa"
+        }
+      ]
+    }
+  ]
+}
