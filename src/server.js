@@ -1,5 +1,9 @@
 const http = require('node:http');
+const { loadDotEnv } = require('./config');
 const { searchRoutes } = require('./routeService');
+const { searchGlobalRoutes } = require('./globalRouteService');
+
+loadDotEnv();
 
 const port = Number(process.env.PORT || 3000);
 
@@ -10,16 +14,19 @@ function json(response, status, body) {
 
 const server = http.createServer((request, response) => {
   if (request.method === 'GET' && request.url === '/health') return json(response, 200, { ok: true });
-  if (request.method !== 'POST' || request.url !== '/api/routes') return json(response, 404, { error: 'Not found' });
+  if (request.method !== 'POST' || !['/api/routes', '/api/global-routes'].includes(request.url)) return json(response, 404, { error: 'Not found' });
 
   let raw = '';
   request.on('data', chunk => { raw += chunk; });
-  request.on('end', () => {
+  request.on('end', async () => {
     try {
-      const result = searchRoutes(JSON.parse(raw || '{}'));
+      const input = JSON.parse(raw || '{}');
+      const result = request.url === '/api/global-routes'
+        ? await searchGlobalRoutes(input)
+        : searchRoutes(input);
       json(response, result.error ? 400 : 200, result);
-    } catch {
-      json(response, 400, { error: 'Body must be valid JSON.' });
+    } catch (error) {
+      json(response, 400, { error: error.message || 'Body must be valid JSON.' });
     }
   });
 });

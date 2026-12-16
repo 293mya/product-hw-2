@@ -88,6 +88,21 @@ npm start      # serves POST /api/routes on http://127.0.0.1:3000
 
 The response contains distinct route alternatives, each leg's provider and booking URL when known, totals, timing, and entry/document warnings. The current schedule is intentionally demo data; provider adapters replace `demoNetwork` when live integrations are added.
 
+### Global address routing (Google Maps)
+
+`POST /api/global-routes` accepts any pair of textual addresses and uses a **server-side** Google Maps key to geocode them and request live ground-route alternatives. It returns durations and mode/step data for transit, driving and walking. It deliberately does not invent ticket prices: real air, rail and bus fares need licensed provider adapters and their booking rules.
+
+Create a local `.env` from `.env.example` and put the key there. `.env` is ignored by git. Never expose this key in browser JavaScript or commit it.
+
+```json
+{
+  "originAddress": "Avenida Paulista 1578, São Paulo, Brazil",
+  "destinationAddress": "Plaza de Armas, Santiago, Chile",
+  "departureTime": "2026-12-18T08:00:00-03:00",
+  "modes": ["transit", "drive", "walk"]
+}
+```
+
 ## Usability testing tasks
 
 1. Plan a trip from São Paulo to Buenos Aires. Add an exact departure or arrival address if you want to include it in the route.
