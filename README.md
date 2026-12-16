@@ -61,7 +61,13 @@ The current build includes a tested, standalone technical proof of concept in [`
 - the engine returns distinct fastest, cheapest and balanced candidates;
 - document/entry rules are a separate warning layer and never claim to make an immigration decision.
 
-The dataset is intentionally limited and uses demonstrative prices and transfer estimates. The route computation, segment replacement, and recalculation are real browser-side logic. In production, the same engine would receive live edges from flight, rail, bus and local-transfer provider adapters.
+The dataset is intentionally limited and uses a transparent demo timetable. The route computation, segment replacement, and recalculation are real browser-side logic. In production, the same engine would receive live edges from flight, rail, bus and local-transfer provider adapters.
+
+### Demo route coverage and Google Flights hand-off
+
+The currently supported country set is **Brazil, Argentina, and India**. The graph contains São Paulo (GRU), Buenos Aires (EZE), and Delhi (DEL), including door-to-airport taxi legs and all six travel directions. São Paulo ↔ Buenos Aires also has a long-distance bus alternative.
+
+`POST /api/routes` now accepts `departureDate` (`YYYY-MM-DD`) and `travellers` (1–4). Every flight leg returns a Google Flights URL prefilled with its airport pair, selected date, and traveller count. It is an honest hand-off: live seat availability and live prices are checked on Google Flights; Tripwise does not scrape or fabricate a fare.
 
 ## Visa database and accounts
 
@@ -101,9 +107,11 @@ npm start      # serves POST /api/routes on http://127.0.0.1:3000
 ```json
 {
   "origin": "SAO_PAULO",
-  "destination": "SANTIAGO",
+  "destination": "DELHI",
+  "departureDate": "2027-01-14",
+  "travellers": 2,
   "departureTime": 480,
-  "citizenship": "India",
+  "citizenship": "Argentina",
   "passportExpiryDays": 220,
   "hasTravelInsurance": false
 }

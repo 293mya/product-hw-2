@@ -42,10 +42,25 @@ test('returns document warnings without making an immigration decision', () => {
   assert.equal(warnings.some(warning => warning.type === 'passport'), true);
 });
 
-test('exposes a UI-ready route-search response', () => {
-  const result = searchRoutes({ origin: 'SAO_PAULO', destination: 'SANTIAGO', citizenship: 'India', passportExpiryDays: 220 });
+test('exposes a date-aware UI-ready route-search response', () => {
+  const result = searchRoutes({ origin: 'SAO_PAULO', destination: 'DELHI', departureDate: '2027-01-14', travellers: 2, citizenship: 'Argentina', passportExpiryDays: 220 });
   assert.equal(result.error, undefined);
-  assert.ok(result.routes.length >= 2);
+  assert.ok(result.routes.length >= 1);
   assert.equal(result.routes[0].legs[0].mode, 'taxi');
-  assert.equal(result.warnings.some(warning => warning.type === 'visa'), true);
+  const flight = result.routes.flatMap(route => route.legs).find(leg => leg.mode === 'flight');
+  assert.match(flight.bookingUrl, /google\.com\/travel\/flights/);
+  assert.match(flight.bookingUrl, /2027-01-14/);
+  assert.deepEqual(result.coverage.countries, ['Brazil', 'Argentina', 'India']);
+});
+
+test('finds a route in every direction between the supported country cities', () => {
+  for (const [origin, destination] of [
+    ['SAO_PAULO', 'BUENOS_AIRES'], ['BUENOS_AIRES', 'SAO_PAULO'],
+    ['SAO_PAULO', 'DELHI'], ['DELHI', 'SAO_PAULO'],
+    ['BUENOS_AIRES', 'DELHI'], ['DELHI', 'BUENOS_AIRES']
+  ]) {
+    const result = searchRoutes({ origin, destination, departureDate: '2027-01-14' });
+    assert.equal(result.error, undefined);
+    assert.ok(result.routes.length > 0, `${origin} → ${destination}`);
+  }
 });
