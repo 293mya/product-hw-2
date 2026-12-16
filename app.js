@@ -152,8 +152,12 @@ function segmentCard(leg, index, editable) {
   return '<div class="segment"><b>' + modeBadge(leg.mode) + ' ' + description + '</b><br><span>' + fmtTime(leg.minutes) + ' · €' + leg.price + '</span>' +
     (canChange ? '<button class="button" data-action="change-segment" data-index="' + index + '">Change</button>' : '') + alternativeList + '</div>';
 }
+function optionsForLeg(leg) {
+  const isCurrent = edge => edge.mode === leg.mode && edge.minutes === leg.minutes && edge.price === leg.price;
+  return graph[leg.from].filter(edge => edge.to === leg.to).sort((a, b) => Number(isCurrent(b)) - Number(isCurrent(a)));
+}
 function alternativesFor(leg, index) {
-  const alternatives = graph[leg.from].filter(edge => edge.to === leg.to);
+  const alternatives = optionsForLeg(leg);
   if (alternatives.length < 2) return '<p class="eyebrow">No alternate transport in the current demo network.</p>';
   return '<div class="route-list segment-options">' + alternatives.map((edge, optionIndex) => {
     const active = state.selectedAlternative === optionIndex;
@@ -161,7 +165,7 @@ function alternativesFor(leg, index) {
     const deltaTime = edge.minutes - leg.minutes;
     return '<button class="button ' + (active ? 'primary' : '') + '" data-action="pick-alternative" data-index="' + index + '" data-option="' + optionIndex + '">' +
       edge.mode + ' · €' + edge.price + ' · ' + fmtTime(edge.minutes) +
-      ' (' + (deltaPrice > 0 ? '+' : '') + '€' + deltaPrice + ', ' + (deltaTime < 0 ? '' : '+') + fmtTime(deltaTime) + ')</button>';
+      (optionIndex === 0 ? ' · Current' : ' (' + (deltaPrice > 0 ? '+' : '') + '€' + deltaPrice + ', ' + (deltaTime < 0 ? '' : '+') + fmtTime(deltaTime) + ')') + '</button>';
   }).join('') + '<button class="button primary" data-action="apply-alternative" data-index="' + index + '">Apply transport change</button></div>';
 }
 function detailsView() {
@@ -216,12 +220,12 @@ document.addEventListener('click', event => {
     state.results = createResults(state.origin, state.destination); state.selected = clone(state.results[0]); go('results'); return;
   }
   if (action === 'open-route') { state.selected = clone(state.results[Number(element.dataset.index)]); state.activeSegment = null; go('details'); return; }
-  if (action === 'change-segment') { state.activeSegment = Number(element.dataset.index); state.selectedAlternative = null; render(); return; }
+  if (action === 'change-segment') { state.activeSegment = Number(element.dataset.index); state.selectedAlternative = 0; render(); return; }
   if (action === 'pick-alternative') { state.activeSegment = Number(element.dataset.index); state.selectedAlternative = Number(element.dataset.option); render(); return; }
   if (action === 'apply-alternative') {
     if (state.selectedAlternative === null) { toast('Choose a transport option first.'); return; }
     const index = Number(element.dataset.index), current = state.selected.legs[index];
-    state.selected.legs[index] = clone(graph[current.from].filter(edge => edge.to === current.to)[state.selectedAlternative]);
+    state.selected.legs[index] = clone(optionsForLeg(current)[state.selectedAlternative]);
     state.activeSegment = null; state.selectedAlternative = null; render(); toast('Transport updated. Total recalculated.'); return;
   }
   if (action === 'reset-route') { state.selected = clone(state.results[0]); state.activeSegment = null; render(); toast('Route reset.'); return; }

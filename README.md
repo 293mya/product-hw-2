@@ -1,41 +1,80 @@
-# Tripwise — route search prototype
+# Tripwise — Product HW 2
 
-Tripwise is a working prototype for building an international door-to-door route. It focuses on the decision before booking: comparing transport sequences, time, price, entry warnings, and alternatives for an individual segment.
+## Live prototype
 
-## What works
+[Open the clickable Tripwise prototype](https://tripwise-product-hw2.mmayyyyyyy.chatgpt.site)
 
-1. Select the departure and arrival city, with optional precise addresses.
-2. Provide traveller documents before seeing routes: citizenship, passport issuing country, expiry date, and an optional residence permit.
-3. Calculate routes through a transport graph.
-4. Compare the visual transport sequence, total time, and total cost.
-5. Open a route, replace a transport segment where an alternative exists, and see the total recalculate.
-6. Save a route locally in the browser.
+Tripwise helps independent travellers compare door-to-door international routes and understand visa and transit requirements before booking.
+
+## The problem
+
+Planning an international trip requires comparing carriers, prices, durations, transfers, and entry requirements. These decisions are often split across several services. Tripwise puts them into one route flow.
+
+## Product logic
+
+![Application logic](references/application-logic.png)
+
+The logic map covers route search, validation, travel documents, route details, segment replacement, saved routes, alerts, profile information, and confirmation states.
+
+[Open the editable logic diagram](references/application-logic.svg)
+
+## Wireframes
+
+![Core route-search wireframes](wireframes/core-route-search.png)
+
+The mobile wireframes define the primary route-search flow and its critical states before visual design.
+
+[Open the editable wireframes](wireframes/core-route-search.svg)
+
+## Designed screens
+
+![Detailed designed Tripwise screens](designs/detailed-key-route-flow.png)
+
+The visual design uses the Tripwise navy, blue, and yellow palette. It shows a door-to-door itinerary, cost and time details, transport alternatives, visa warnings, saved routes, and confirmation states.
+
+[Open the editable screen map](designs/detailed-key-route-flow.svg)
+
+## How the prototype works
+
+The interactive flow is:
+
+1. Choose a departure city and destination city.
+2. Optionally add an exact address for the local home/hotel-to-hub part of the route.
+3. Choose a date and one to four travellers.
+4. Provide citizenship, passport issuing country, passport expiry date, and an optional residence permit.
+5. View calculated route options. Each card includes a visual sequence of local transfer and main transport, a short description, total duration, and total cost.
+6. Open a route. Press **Change** on a transport segment to reveal the available alternatives directly below that segment.
+7. Select an option and press **Apply transport change**. The route total updates immediately. When Change is opened again, the selected option is shown first as the current choice.
+8. Save the selected route locally in the browser.
+
+The prototype includes validation and a clear visa disclaimer: it does not make an immigration decision. Official entry requirements must always be checked before travelling.
 
 ## Route-search algorithm
 
-The app stores a limited transport network as a weighted graph:
+The current build is a focused technical proof of concept:
 
 - cities are graph nodes;
-- flights and buses are graph edges;
+- flights and buses are weighted graph edges;
 - every edge has price and duration;
-- local door-to-hub and hub-to-address transfers are added before the result is shown.
+- local door-to-hub and hub-to-address transfers are added to the result;
+- Dijkstra's algorithm calculates a route using price, duration, or a balanced weight.
 
-The application uses Dijkstra's algorithm. It calculates a path with three weight functions:
+The dataset is intentionally limited and uses demonstrative prices and transfer estimates. The route computation, segment replacement, and recalculation are real browser-side logic.
 
-- **recommended**: duration + 2 × price;
-- **fastest**: duration;
-- **cheapest**: price.
+## Usability testing tasks
 
-Identical paths are removed before the results are displayed.
-
-Prices and local transfer estimates are demonstrative. The search and recalculation logic are implemented in the browser.
-
-## Technical scope
-
-This version deliberately focuses on a narrow vertical slice: route search and route customisation. It does not claim to make a real visa decision or serve live prices. A production version would add geocoding, verified transport APIs, visa data from an official provider, shared persistence, and authenticated accounts.
+1. Plan a trip from São Paulo to Buenos Aires. Add an exact departure or arrival address if you want to include it in the route.
+2. Add traveller documents and compare the available routes. Explain which option you would choose and why.
+3. Open a route, change one transport segment, and explain how the price and duration changed.
 
 ## Run locally
 
-Open index.html in a browser or run: python3 -m http.server 4173
+Open index.html in a browser, or start a local server:
 
-Then open http://127.0.0.1:4173.
+    python3 -m http.server 4173
+
+Then visit http://127.0.0.1:4173.
+
+## Figma
+
+https://www.figma.com/design/K4M9QpzgyoUqjDQsLtEiQT
