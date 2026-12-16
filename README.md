@@ -51,15 +51,24 @@ The prototype includes validation and a clear visa disclaimer: it does not make 
 
 ## Route-search algorithm
 
-The current build is a focused technical proof of concept:
+The current build includes a tested, standalone technical proof of concept in [`src/routeEngine.js`](src/routeEngine.js):
 
-- cities are graph nodes;
-- flights and buses are weighted graph edges;
-- every edge has price and duration;
-- local door-to-hub and hub-to-address transfers are added to the result;
-- Dijkstra's algorithm calculates a route using price, duration, or a balanced weight.
+- transport hubs, addresses and terminals are graph nodes;
+- scheduled flights, buses and trains are directed, repeating graph edges;
+- local transfers are `onDemand` edges, so they can leave as soon as the traveller is ready;
+- each edge contains duration, price, provider and optional booking URL;
+- a time-dependent Dijkstra search respects departure times, waiting time and a configurable connection buffer;
+- the engine returns distinct fastest, cheapest and balanced candidates;
+- document/entry rules are a separate warning layer and never claim to make an immigration decision.
 
-The dataset is intentionally limited and uses demonstrative prices and transfer estimates. The route computation, segment replacement, and recalculation are real browser-side logic.
+The dataset is intentionally limited and uses demonstrative prices and transfer estimates. The route computation, segment replacement, and recalculation are real browser-side logic. In production, the same engine would receive live edges from flight, rail, bus and local-transfer provider adapters.
+
+## Run the route engine
+
+```bash
+npm test       # runs graph-search and rule tests
+npm run demo   # prints a São Paulo → Santiago itinerary
+```
 
 ## Usability testing tasks
 
