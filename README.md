@@ -1,79 +1,41 @@
-# Tripwise — Product HW 2
+# Tripwise — route search prototype
 
-[Open the clickable prototype](https://tripwise-product-hw2.mmayyyyyyy.chatgpt.site)
+Tripwise is a working prototype for building an international door-to-door route. It focuses on the decision before booking: comparing transport sequences, time, price, entry warnings, and alternatives for an individual segment.
 
-Tripwise helps travellers compare international door-to-door routes and understand visa and transit requirements before they save a trip.
+## What works
 
-## The problem
+1. Select the departure and arrival city, with optional precise addresses.
+2. Provide traveller documents before seeing routes: citizenship, passport issuing country, expiry date, and an optional residence permit.
+3. Calculate routes through a transport graph.
+4. Compare the visual transport sequence, total time, and total cost.
+5. Open a route, replace a transport segment where an alternative exists, and see the total recalculate.
+6. Save a route locally in the browser.
 
-Planning an international trip is difficult when a traveller must compare several carriers, prices, durations, transfers, and entry requirements. Tripwise puts those decisions in one route flow.
+## Route-search algorithm
 
-## Selected feature
+The app stores a limited transport network as a weighted graph:
 
-This homework focuses on one core feature: search, compare, customise, and save an international route.
+- cities are graph nodes;
+- flights and buses are graph edges;
+- every edge has price and duration;
+- local door-to-hub and hub-to-address transfers are added before the result is shown.
 
-## Clickable prototype
+The application uses Dijkstra's algorithm. It calculates a path with three weight functions:
 
-[Launch Tripwise](https://tripwise-product-hw2.mmayyyyyyy.chatgpt.site)
+- **recommended**: duration + 2 × price;
+- **fastest**: duration;
+- **cheapest**: price.
 
-This is a working HTML, CSS, and JavaScript prototype, not a Figma-only mockup.
+Identical paths are removed before the results are displayed.
 
-The prototype demonstrates the following path:
+Prices and local transfer estimates are demonstrative. The search and recalculation logic are implemented in the browser.
 
-1. Enter a departure point, destination, and date.
-2. Compare route options by price, duration, transfers, and segments.
-3. Open a route with door-to-door details.
-4. Change a transport segment and review the updated total.
-5. Sign in or create an account to save the route.
-6. Open, edit, or delete the saved trip.
-7. Exit editing safely with a confirmation dialog.
+## Technical scope
 
-It also includes validation, empty-result, empty-saved-trip, deletion-confirmation, and sign-out states.
-
-## Usability testing tasks
-
-Ask each participant to speak aloud while completing the tasks. Do not explain where controls are located.
-
-1. **Provide travel and passport details.** Plan a trip from Moscow to Paris for 12 June. Add your citizenship and passport issuing country, then compare the route options. Choose the option you consider the best value and explain why.
-
-2. **Understand a complete route.** Open the selected route. Find the airport transfer, both flight segments, and the metro trip to the hotel. Explain the total price, total duration, and visa or transit status.
-
-3. **Change and confirm a saved route.** Save the route, then open it from My trips. Change one segment, such as the airport taxi to the airport bus. Review the updated price and duration, then either confirm Save changes or discard the update. Explain what you expect each choice to do.
-
-## Product logic
-
-![Application logic](references/application-logic.png)
-
-This diagram describes the full Tripwise product: route search, validation, empty states, saved trips, editing, exit confirmation, deletion, alerts, and profile information. The clickable prototype concentrates on the route-search path above.
-
-[Open the editable logic diagram](references/application-logic.svg)
-
-## Wireframes
-
-![Core route-search wireframes](wireframes/core-route-search.png)
-
-These black-and-white mobile wireframes define the primary flow and its critical states before visual design.
-
-[Open the editable wireframes](wireframes/core-route-search.svg)
-
-## Designed screens
-
-![Detailed designed Tripwise screens](designs/detailed-key-route-flow.png)
-
-The detailed UI uses the Tripwise navy, blue, and yellow palette. It shows taxi, flight, and metro segments; a price breakdown; transport alternatives; sign-in and registration; saved-trip details; and the confirmation shown when a traveller leaves an unsaved edit.
-
-[Open the editable screen map](designs/detailed-key-route-flow.svg)
+This version deliberately focuses on a narrow vertical slice: route search and route customisation. It does not claim to make a real visa decision or serve live prices. A production version would add geocoding, verified transport APIs, visa data from an official provider, shared persistence, and authenticated accounts.
 
 ## Run locally
 
-Open index.html in a browser, or start a local server:
+Open index.html in a browser or run: python3 -m http.server 4173
 
-    python3 -m http.server 4173
-
-Then visit http://127.0.0.1:4173.
-
-## Figma
-
-The Figma source file contains the project screens and wireframes:
-
-https://www.figma.com/design/K4M9QpzgyoUqjDQsLtEiQT
+Then open http://127.0.0.1:4173.
