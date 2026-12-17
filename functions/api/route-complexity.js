@@ -58,12 +58,18 @@ function promptFor(route) {
 }
 
 function parseAssessment(content) {
+  if (content && typeof content === 'object' && !Array.isArray(content)) {
+    return validateAssessment(content.json && typeof content.json === 'object' ? content.json : content);
+  }
   const raw = (typeof content === 'string' ? content : Array.isArray(content) ? content.map(part => part?.text || '').join('') : '').trim();
   const fenced = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   const firstBrace = fenced.indexOf('{');
   const lastBrace = fenced.lastIndexOf('}');
   if (firstBrace === -1 || lastBrace <= firstBrace) throw new Error('Missing AI JSON');
-  const assessment = JSON.parse(fenced.slice(firstBrace, lastBrace + 1));
+  return validateAssessment(JSON.parse(fenced.slice(firstBrace, lastBrace + 1)));
+}
+
+function validateAssessment(assessment) {
   assessment.score = Number(assessment.score ?? assessment.complexityScore ?? assessment.complexity_score);
   assessment.explanation = assessment.explanation ?? assessment.summary ?? assessment.reason ?? assessment.rationale;
   assessment.risks = normaliseList(assessment.risks ?? assessment.keyRisks ?? assessment.key_risks);
