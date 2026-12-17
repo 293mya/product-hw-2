@@ -62,7 +62,14 @@ module.exports = async (request, response) => {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 30_000);
     try {
       const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: controller.signal, headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json', 'http-referer': expectedOrigin, 'x-title': 'Tripwise Route Complexity Assessment' }, body: JSON.stringify({ model: MODEL, temperature: 0.2, reasoning: { enabled: true, max_tokens: 512, exclude: true }, max_tokens: 2048, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'You are a cautious travel-operations analyst. Return only the requested JSON.' }, { role: 'user', content: prompt }] }) });
-      if (!upstream.ok) { console.warn(JSON.stringify({ event: 'route_complexity_upstream_error', status: upstream.status, attempt })); return response.status(502).json({ error: 'The AI provider could not complete this assessment. Please try again later.' }); }
+      if (!upstream.ok) {
+        console.warn(JSON.stringify({ event: 'route_complexity_upstream_error', status: upstream.status, attempt }));
+        if (upstream.status === 429) {
+          const retryAfter = Math.max(1, Number.parseInt(upstream.headers.get('retry-after') || '60', 10) || 60);
+          return response.status(429).setHeader('Retry-After', retryAfter).json({ error: `The AI provider is rate-limited. Please try again in about ${retryAfter} seconds.` });
+        }
+        return response.status(502).json({ error: 'The AI provider could not complete this assessment. Please try again later.' });
+      }
       const result = parse((await upstream.json())?.choices?.[0]?.message?.content);
       if (result) return response.status(200).setHeader('Cache-Control', 'no-store').json({ assessment: result });
       console.warn(JSON.stringify({ event: 'route_complexity_invalid_output', attempt }));
