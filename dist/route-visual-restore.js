@@ -10,7 +10,7 @@ results = function(){
 };
 
 function oldJourneyRow(timeValue, type, title, meta, price, buyLink, canChange, segment){
-  return `<article class="old-journey-row ${type}"><time>${timeValue}</time><div class="old-track">${oldMode(type)}</div><div class="old-journey-main"><b>${title}</b><span>${meta}</span><div class="old-journey-actions"><strong>€${price}</strong>${oldTicket(buyLink, price)}</div>${canChange?`<button class="old-change" data-a="old-change" data-segment="${segment}">Change transport ⌄</button>`:''}</div></article>`;
+  return `<article class="old-journey-row ${type}"><time>${timeValue}</time><div class="old-track">${oldMode(type)}</div><div class="old-journey-main"><b>${title}</b><span>${meta}</span><div class="old-journey-actions"><strong>€${price}</strong>${oldTicket(buyLink, price)}</div>${canChange?`<button class="old-change" data-a="old-change" data-segment="${segment}" aria-expanded="${S.oldChanging===segment}">Change transport ${S.oldChanging===segment?'⌃':'⌄'}</button>`:''}</div></article>`;
 }
 function oldTransfer(timeValue, airport){
   const open=S.oldConnection;
@@ -37,7 +37,7 @@ document.addEventListener('click', event => {
   const button=event.target.closest('[data-a]');
   if(!button) return;
   const action=button.dataset.a;
-  if(action==='old-change'){ event.preventDefault(); S.oldChanging=button.dataset.segment; S.oldPending=S.oldApplied||'flight'; render(); }
+  if(action==='old-change'){ event.preventDefault(); const segment=button.dataset.segment; S.oldChanging=S.oldChanging===segment?null:segment; if(S.oldChanging)S.oldPending=S.oldApplied||'flight'; render(); }
   if(action==='old-select'){ event.preventDefault(); S.oldPending=button.dataset.mode; render(); }
   if(action==='old-cancel'){ event.preventDefault(); S.oldChanging=null; render(); }
   if(action==='old-apply'){ event.preventDefault(); S.oldApplied=S.oldPending; S.oldChanging=null; render(); }

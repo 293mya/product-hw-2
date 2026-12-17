@@ -1,0 +1,1 @@
+.password-field{display:flex;gap:6px}.password-field input{width:100%}.password-toggle,.text-button{border:0;background:transparent;color:var(--blue);font-weight:700;cursor:pointer}.password-toggle{font-size:18px;padding:0 6px}.text-button{padding:10px 0}.old-change-panel{margin-top:8px}
