@@ -64,7 +64,10 @@ function parseAssessment(content) {
   const lastBrace = fenced.lastIndexOf('}');
   if (firstBrace === -1 || lastBrace <= firstBrace) throw new Error('Missing AI JSON');
   const assessment = JSON.parse(fenced.slice(firstBrace, lastBrace + 1));
-  assessment.score = Number(assessment.score);
+  assessment.score = Number(assessment.score ?? assessment.complexityScore ?? assessment.complexity_score);
+  assessment.explanation = assessment.explanation ?? assessment.summary ?? assessment.reason ?? assessment.rationale;
+  assessment.risks = normaliseList(assessment.risks ?? assessment.keyRisks ?? assessment.key_risks);
+  assessment.recommendations = normaliseList(assessment.recommendations ?? assessment.tips ?? assessment.actions ?? assessment.nextSteps);
   const levelAliases = { medium: 'Moderate', 'very high': 'Very high', low: 'Low', moderate: 'Moderate', high: 'High' };
   assessment.level = levelAliases[String(assessment.level || '').trim().toLowerCase()] || assessment.level;
   if (!isNumber(assessment.score, 1, 10)) throw new Error('Invalid AI score');
@@ -74,6 +77,12 @@ function parseAssessment(content) {
     if (key !== 'explanation' && (!Array.isArray(assessment[key]) || assessment[key].length < 1 || assessment[key].length > 4 || !assessment[key].every(item => typeof item === 'string' && item.length <= 240))) throw new Error('Invalid AI list');
   }
   return assessment;
+}
+
+function normaliseList(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'string') return value;
+  return value.split(/\n|;|\s•\s/).map(item => item.replace(/^[-*\d.\s]+/, '').trim()).filter(Boolean);
 }
 
 export async function onRequestPost({ request, env }) {
@@ -112,7 +121,6 @@ export async function onRequestPost({ request, env }) {
         model: 'openrouter/free',
         temperature: 0.2,
         max_tokens: 500,
-        response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: 'You are a cautious travel-operations analyst. Follow the requested JSON schema exactly.' },
           { role: 'user', content: promptFor(route) }
