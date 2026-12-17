@@ -6,13 +6,18 @@ const transports = new Set(['taxi', 'bus', 'train', 'flight', 'ferry', 'walk']);
 
 function assessment(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const score = Number(value.score);
-  const level = ({ low: 'Low', moderate: 'Moderate', medium: 'Moderate', high: 'High', 'very high': 'Very high' })[String(value.level || '').toLowerCase()] || value.level;
+  const score = Number(value.score ?? value.complexityScore ?? value.complexity_score);
+  const level = ({ low: 'Low', moderate: 'Moderate', medium: 'Moderate', high: 'High', 'very high': 'Very high' })[String(value.level || '').trim().toLowerCase()] || value.level;
+  const explanation = value.explanation ?? value.summary ?? value.reason ?? value.rationale;
+  const list = input => Array.isArray(input) ? input : typeof input === 'string' ? input.split(/\n|;|\s•\s/).map(item => item.replace(/^[-*\d.\s]+/, '').trim()).filter(Boolean) : input;
+  const risks = list(value.risks ?? value.keyRisks ?? value.key_risks);
+  const recommendations = list(value.recommendations ?? value.tips ?? value.actions ?? value.nextSteps);
   const lists = ['risks', 'recommendations'];
   if (!Number.isInteger(score) || score < 1 || score > 10 || !['Low', 'Moderate', 'High', 'Very high'].includes(level)) return null;
-  if (typeof value.explanation !== 'string' || !value.explanation.trim() || value.explanation.length > 500) return null;
-  if (!lists.every(key => Array.isArray(value[key]) && value[key].length >= 2 && value[key].length <= 4 && value[key].every(item => typeof item === 'string' && item.trim() && item.length <= 240))) return null;
-  return { score, level, explanation: value.explanation, risks: value.risks, recommendations: value.recommendations };
+  if (typeof explanation !== 'string' || !explanation.trim() || explanation.length > 500) return null;
+  const data = { risks, recommendations };
+  if (!lists.every(key => Array.isArray(data[key]) && data[key].length >= 2 && data[key].length <= 4 && data[key].every(item => typeof item === 'string' && item.trim() && item.length <= 240))) return null;
+  return { score, level, explanation, risks, recommendations };
 }
 function parse(content) {
   const raw = Array.isArray(content)
