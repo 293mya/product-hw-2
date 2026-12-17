@@ -3,27 +3,22 @@ const cities = {
   'sao paulo': { name: 'São Paulo', country: 'Brazil', hub: 'GRU', address: 'Avenida Paulista 1578, São Paulo, Brazil' },
   'rio de janeiro': { name: 'Rio de Janeiro', country: 'Brazil', hub: 'GIG', address: 'Copacabana, Rio de Janeiro, Brazil' },
   'buenos aires': { name: 'Buenos Aires', country: 'Argentina', hub: 'EZE', address: 'Av. Corrientes 1234, Buenos Aires, Argentina' },
-  santiago: { name: 'Santiago', country: 'Chile', hub: 'SCL', address: 'Providencia, Santiago, Chile' },
-  lima: { name: 'Lima', country: 'Peru', hub: 'LIM', address: 'Miraflores, Lima, Peru' },
-  bogota: { name: 'Bogotá', country: 'Colombia', hub: 'BOG', address: 'Chapinero, Bogotá, Colombia' },
-  'mexico city': { name: 'Mexico City', country: 'Mexico', hub: 'MEX', address: 'Roma Norte, Mexico City, Mexico' },
-  miami: { name: 'Miami', country: 'United States', hub: 'MIA', address: 'Brickell, Miami, United States' }
+  santiago: { name: 'Santiago', country: 'Chile', hub: 'SCL', address: 'Providencia, Santiago, Chile' }
 };
 const connections = [
   ['sao paulo','rio de janeiro','Bus',360,24], ['sao paulo','rio de janeiro','Flight',70,54],
   ['sao paulo','buenos aires','Bus',2040,75], ['sao paulo','buenos aires','Flight',185,105],
   ['rio de janeiro','buenos aires','Flight',190,115],
-  ['buenos aires','santiago','Bus',1200,48], ['buenos aires','santiago','Flight',120,84],
-  ['santiago','lima','Flight',235,130], ['lima','bogota','Flight',185,119],
-  ['bogota','mexico city','Flight',275,158], ['mexico city','miami','Flight',180,142], ['bogota','miami','Flight',250,156]
+  ['buenos aires','santiago','Bus',1200,48], ['buenos aires','santiago','Flight',120,84]
 ];
 const graph = Object.fromEntries(Object.keys(cities).map(city => [city, []]));
 connections.forEach(([a,b,mode,minutes,price]) => {
   graph[a].push({ from:a, to:b, mode, minutes, price });
   graph[b].push({ from:b, to:a, mode, minutes, price });
 });
+const storedAccount = JSON.parse(localStorage.getItem('tripwise-demo-account') || 'null');
 const state = {
-  route: 'search', history: [], loggedIn: false, results: [], selected: null, sort: 'balanced',
+  route: storedAccount ? 'search' : 'welcome', history: [], loggedIn: Boolean(storedAccount), account: storedAccount, authMode: 'register', results: [], selected: null, sort: 'balanced',
   origin: null, destination: null, originAddress: '', destinationAddress: '', activeSegment: null, selectedAlternative: null,
   savedRouteId: null
 };
@@ -105,19 +100,35 @@ function makeRoute(legs, origin, destination, label) {
     ]
   };
 }
+function allPaths(origin, destination) {
+  const paths = [];
+  function visit(city, legs, visited) {
+    if (city === destination) { paths.push(legs); return; }
+    if (legs.length === 3) return;
+    graph[city].forEach(edge => {
+      if (!visited.has(edge.to)) visit(edge.to, [...legs, edge], new Set([...visited, edge.to]));
+    });
+  }
+  visit(origin, [], new Set([origin]));
+  return paths;
+}
 function createResults(origin, destination) {
-  const candidates = [
-    makeRoute(dijkstra(origin, destination, 'balanced'), origin, destination, 'Recommended'),
-    makeRoute(dijkstra(origin, destination, 'fast'), origin, destination, 'Fastest'),
-    makeRoute(dijkstra(origin, destination, 'cheap'), origin, destination, 'Cheapest')
-  ].filter(Boolean);
-  const seen = new Set();
-  return candidates.filter(route => {
-    const signature = route.legs.map(leg => leg.from + '-' + leg.to + '-' + leg.mode).join('|');
-    if (seen.has(signature)) return false;
-    seen.add(signature);
-    return true;
+  const routes = allPaths(origin, destination).map(legs => makeRoute(legs, origin, destination, 'Alternative')).filter(Boolean);
+  const score = (route, objective) => objective === 'fast' ? routeTime(route) : objective === 'cheap' ? routeCost(route) : routeTime(route) + routeCost(route) * 2;
+  const selected = [], seen = new Set();
+  const signature = route => route.legs.map(leg => leg.from + '-' + leg.to + '-' + leg.mode).join('|');
+  ['balanced', 'fast', 'cheap'].forEach(objective => {
+    const route = [...routes].sort((a, b) => score(a, objective) - score(b, objective))[0];
+    const key = route && signature(route);
+    if (!route || seen.has(key)) return;
+    seen.add(key);
+    selected.push({ ...route, label: objective === 'balanced' ? 'Recommended' : objective === 'fast' ? 'Fastest' : 'Cheapest' });
   });
+  [...routes].sort((a, b) => score(a, 'balanced') - score(b, 'balanced')).forEach(route => {
+    const key = signature(route);
+    if (selected.length < 3 && !seen.has(key)) { seen.add(key); selected.push({ ...route, label: 'Alternative' }); }
+  });
+  return selected;
 }
 function go(route, keep = false) { if (!keep) state.history.push(state.route); state.route = route; render(); }
 function back() { state.route = state.history.pop() || 'search'; render(); }
@@ -128,9 +139,22 @@ function shell(title, lead, body, withBack = false) {
 }
 function modeBadge(mode) { return '<span class="chip">' + mode + '</span>'; }
 
+function welcomeView() {
+  return shell('Plan smarter trips', 'Create an account to keep routes, travel alerts and your traveller profile together.',
+    '<section class="search-card"><h2>Save your travel planning</h2><p>Keep routes on this device, review visa and connection alerts, and manage account details from one profile.</p><div class="actions"><button class="button primary" data-action="start-register">Create account</button><button class="button" data-action="start-login">Sign in</button><button class="link-button" data-action="continue-guest">Continue as guest</button></div></section><section class="panel"><h2>What you can do as a guest</h2><p>Search routes and compare options. Register at any time to save routes and keep your account information up to date.</p></section>');
+}
+function authView() {
+  const register = state.authMode === 'register';
+  const fields = register
+    ? '<label class="field">Email<input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></label><label class="field">Password<input id="account-password" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label><label class="field">Confirm password<input id="account-confirm-password" type="password" autocomplete="new-password" placeholder="Repeat password"></label>'
+    : '<label class="field">Email<input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></label><label class="field">Password<input id="account-password" type="password" autocomplete="current-password" placeholder="Your password"></label>';
+  return shell(register ? 'Create your account' : 'Sign in', register ? 'Use an email address you can access. This clickable demo keeps account data only in this browser.' : 'Sign in to continue with your demo account.',
+    '<section class="search-card"><div class="search-grid">' + fields + '</div><div id="account-error"></div><div class="actions"><button class="button primary" data-action="submit-account">' + (register ? 'Create account' : 'Sign in') + '</button><button class="button" data-action="switch-auth">' + (register ? 'I already have an account' : 'Create a new account') + '</button></div></section>', true);
+}
+
 function searchView() {
   const options = Object.values(cities).map(city => '<option value="' + city.name + ', ' + city.country + '"></option>').join('');
-  return shell('Plan a route', 'First choose the departure and arrival city. A precise address is optional and lets us include the local part of the trip.',
+  return shell('Plan a route', 'Demo network: Brazil, Argentina and Chile. Choose any supported direction to compare direct and connecting routes.',
     '<section class="search-card"><div class="search-grid">' +
       '<label class="field">From — city, country<input id="from" list="city-list" value="São Paulo, Brazil"></label>' +
       '<label class="field">To — city, country<input id="to" list="city-list" value="Buenos Aires, Argentina"></label>' +
@@ -213,7 +237,11 @@ function tripsView() {
   return shell('Saved trips', saved.length + ' saved route' + (saved.length === 1 ? '' : 's') + ' on this device.', '<div class="route-list">' + cards + '</div>');
 }
 function profileView() {
-  return shell('Traveller profile', 'Passport details will be used by the future visa-check integration.', '<section class="panel"><h2>Demo traveller</h2><p><b>Citizenship:</b> Brazil</p><p><b>Passport:</b> Brazil · valid until 2031</p></section><section class="notice"><b>Scope note</b><br>This demo does not store passport data or make a visa decision.</section>');
+  if (!state.account) return shell('Traveller profile', 'Sign in or create an account to manage your details and keep saved routes.', '<section class="empty"><div class="icon">◉</div><h2>Your account is not set up</h2><p>Register to save account details, routes and travel alerts in the demo.</p><button class="button primary" data-action="start-register">Create account</button><button class="button" data-action="start-login">Sign in</button></section>');
+  return shell('Traveller profile', 'Manage your account and travel information.',
+    '<section class="panel"><h2>Account</h2><div class="profile-grid"><label class="field">Email address<input id="profile-email" type="email" value="' + state.account.email + '" autocomplete="email"></label><div><p class="eyebrow">Account status</p><p><span class="chip good">Active</span></p></div></div><div class="actions"><button class="button primary" data-action="save-email">Update email</button></div></section>' +
+    '<section class="panel"><h2>Change password</h2><p>Choose a password with at least 8 characters.</p><div class="search-grid"><label class="field">Current password<input id="current-password" type="password" autocomplete="current-password"></label><label class="field">New password<input id="new-password" type="password" autocomplete="new-password"></label><label class="field">Confirm new password<input id="confirm-new-password" type="password" autocomplete="new-password"></label></div><div id="profile-error"></div><div class="actions"><button class="button primary" data-action="change-password">Update password</button></div></section>' +
+    '<section class="panel"><h2>Traveller information</h2><p><b>Citizenship:</b> Brazil</p><p><b>Passport:</b> Brazil · valid until 2031</p><p class="eyebrow">Passport data is not stored in this clickable demo.</p></section><div class="actions"><button class="button danger" data-action="logout">Sign out</button></div>');
 }
 function alertsView() {
   const routes = getSavedRoutes();
@@ -222,10 +250,10 @@ function alertsView() {
   return shell('Travel alerts', 'Review these notices before booking or travelling.', '<div class="route-list">' + cards + '</div>');
 }
 function render() {
-  const views = { search:searchView, documents:documentsView, results:resultsView, details:detailsView, trips:tripsView, alerts:alertsView, profile:profileView };
+  const views = { welcome:welcomeView, auth:authView, search:searchView, documents:documentsView, results:resultsView, details:detailsView, trips:tripsView, alerts:alertsView, profile:profileView };
   app.innerHTML = (views[state.route] || searchView)();
   document.querySelectorAll('[data-route]').forEach(element => element.classList.toggle('active', element.dataset.route === state.route));
-  document.querySelector('#user-status').textContent = 'Demo user';
+  document.querySelector('#user-status').textContent = state.account ? state.account.email : 'Guest';
 }
 function modal(title, text, buttons) { document.querySelector('#modal-root').innerHTML = '<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true"><h2>' + title + '</h2><p>' + text + '</p><div class="actions">' + buttons + '</div></section></div>'; }
 document.addEventListener('click', event => {
@@ -234,6 +262,32 @@ document.addEventListener('click', event => {
   if (element.dataset.route) { event.preventDefault(); go(element.dataset.route); return; }
   const action = element.dataset.action;
   if (!action) return;
+  if (action === 'continue-guest') { state.route = 'search'; state.history = []; render(); return; }
+  if (action === 'start-register') { state.authMode = 'register'; go('auth'); return; }
+  if (action === 'start-login') { state.authMode = 'login'; go('auth'); return; }
+  if (action === 'switch-auth') { state.authMode = state.authMode === 'register' ? 'login' : 'register'; render(); return; }
+  if (action === 'submit-account') {
+    const email = document.querySelector('#account-email').value.trim().toLowerCase();
+    const password = document.querySelector('#account-password').value;
+    const confirm = document.querySelector('#account-confirm-password');
+    if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8 || (confirm && password !== confirm.value)) {
+      document.querySelector('#account-error').innerHTML = '<div class="form-error">Enter a valid email and a matching password with at least 8 characters.</div>'; return;
+    }
+    state.account = { email }; state.loggedIn = true; localStorage.setItem('tripwise-demo-account', JSON.stringify(state.account)); state.route = 'search'; state.history = []; render(); toast(state.authMode === 'register' ? 'Account created for this demo.' : 'Signed in.'); return;
+  }
+  if (action === 'save-email') {
+    const email = document.querySelector('#profile-email').value.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) { document.querySelector('#profile-error').innerHTML = '<div class="form-error">Enter a valid email address.</div>'; return; }
+    state.account.email = email; localStorage.setItem('tripwise-demo-account', JSON.stringify(state.account)); render(); toast('Email address updated.'); return;
+  }
+  if (action === 'change-password') {
+    const current = document.querySelector('#current-password').value;
+    const password = document.querySelector('#new-password').value;
+    const confirm = document.querySelector('#confirm-new-password').value;
+    if (!current || password.length < 8 || password !== confirm) { document.querySelector('#profile-error').innerHTML = '<div class="form-error">Enter your current password and matching new passwords with at least 8 characters.</div>'; return; }
+    document.querySelector('#profile-error').innerHTML = ''; document.querySelector('#current-password').value = ''; document.querySelector('#new-password').value = ''; document.querySelector('#confirm-new-password').value = ''; toast('Password updated for this demo session.'); return;
+  }
+  if (action === 'logout') { localStorage.removeItem('tripwise-demo-account'); state.account = null; state.loggedIn = false; state.route = 'welcome'; state.history = []; render(); toast('Signed out.'); return; }
   if (action === 'back') { back(); return; }
   if (action === 'find-routes') {
     const origin = cityKey(document.querySelector('#from').value), destination = cityKey(document.querySelector('#to').value);
