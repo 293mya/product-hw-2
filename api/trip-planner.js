@@ -1,0 +1,20 @@
+const MODEL = 'liquid/lfm-3-1.7b:free';
+const cities = { BRASILIA: { city: 'Brasília', country: 'Brazil', visa: 'https://www.gov.br/pt-br/servicos/obter-visto-para-viajar-ao-brasil' }, BUENOS_AIRES: { city: 'Buenos Aires', country: 'Argentina', visa: 'https://www.argentina.gob.ar/tema/extranjeros' }, NEW_DELHI: { city: 'New Delhi', country: 'India', visa: 'https://indianvisaonline.gov.in/' } };
+function valid(body) { return body && cities[body.from] && cities[body.to] && body.from !== body.to && ['simple', 'fast', 'budget'].includes(body.priority) && Number.isInteger(body.travellers) && body.travellers >= 1 && body.travellers <= 4 && typeof body.note === 'string' && body.note.length <= 400; }
+function parse(content) { try { const text = String(content || ''), start = text.indexOf('{'), end = text.lastIndexOf('}'); const value = JSON.parse(text.slice(start, end + 1)); if (!['simple', 'fast', 'budget'].includes(value.bestFit) || typeof value.headline !== 'string' || typeof value.explanation !== 'string' || !Array.isArray(value.checks) || !Array.isArray(value.recommendations)) return null; return { bestFit: value.bestFit, headline: value.headline.slice(0, 120), explanation: value.explanation.slice(0, 500), checks: value.checks.filter(x => typeof x === 'string').slice(0, 3), recommendations: value.recommendations.filter(x => typeof x === 'string').slice(0, 3) }; } catch { return null; } }
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).setHeader('Allow', 'POST').json({ error: 'Use POST for AI planner.' });
+  if (!String(req.headers['content-type'] || '').includes('application/json')) return res.status(415).json({ error: 'Content-Type must be application/json.' });
+  if (!valid(req.body)) return res.status(400).json({ error: 'Invalid trip-planner request.' });
+  if (!process.env.OPENROUTER_API_KEY) return res.status(503).json({ error: 'AI service is not configured.' });
+  const from = cities[req.body.from], to = cities[req.body.to];
+  const prompt = `A traveller asks for help choosing a ${from.city}, ${from.country} to ${to.city}, ${to.country} trip. Priority: ${req.body.priority}; travellers: ${req.body.travellers}; note: ${JSON.stringify(req.body.note)}. Recommend ONE best fitting approach, not a list of flights. Return JSON only: bestFit (simple|fast|budget), headline, explanation, checks (2-3 practical or document checks), recommendations (2-3 concise next steps). Do not claim visa eligibility, availability or prices.`;
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: controller.signal, headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json', 'http-referer': `https://${req.headers.host}`, 'x-title': 'Tripwise AI Planner' }, body: JSON.stringify({ model: MODEL, temperature: 0.2, max_tokens: 900, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'You are a cautious travel planning assistant. Return only the requested JSON.' }, { role: 'user', content: prompt }] }) });
+    if (!upstream.ok) return res.status(upstream.status === 429 ? 429 : 502).json({ error: upstream.status === 429 ? 'The AI provider is busy. Try again shortly.' : 'The AI provider could not complete this recommendation.' });
+    const recommendation = parse((await upstream.json())?.choices?.[0]?.message?.content);
+    if (!recommendation) return res.status(502).json({ error: 'The AI provider returned an unusable recommendation.' });
+    return res.status(200).json({ recommendation, destination: { country: to.country, officialVisaUrl: to.visa } });
+  } catch (error) { return res.status(error?.name === 'AbortError' ? 504 : 502).json({ error: error?.name === 'AbortError' ? 'AI recommendation timed out.' : 'AI recommendation is temporarily unavailable.' }); } finally { clearTimeout(timer); }
+};
