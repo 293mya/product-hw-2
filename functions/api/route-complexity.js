@@ -124,10 +124,10 @@ export async function onRequestPost({ request, env }) {
       body: JSON.stringify({
         model: AI_MODEL,
         temperature: 0.2,
-        reasoning: { enabled: false },
-        // This free reasoning model can consume the short budget before emitting its JSON.
-        // 1,200 keeps the response small while leaving enough room for the final schema output.
-        max_tokens: 1200,
+        // Liquid requires reasoning on this endpoint. Keep its private reasoning short,
+        // omit it from the response, and reserve enough completion tokens for the schema.
+        reasoning: { enabled: true, max_tokens: 512, exclude: true },
+        max_tokens: 2048,
         response_format: { type: 'json_schema', json_schema: ASSESSMENT_JSON_SCHEMA },
         messages: [
           { role: 'system', content: 'You are a cautious travel-operations analyst. Follow the requested JSON schema exactly.' },
