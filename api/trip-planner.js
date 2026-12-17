@@ -1,7 +1,7 @@
 const MODEL = 'liquid/lfm-3-1.7b:free';
 const cities = { BRASILIA: { city: 'Brasília', country: 'Brazil', visa: 'https://www.gov.br/pt-br/servicos/obter-visto-para-viajar-ao-brasil' }, BUENOS_AIRES: { city: 'Buenos Aires', country: 'Argentina', visa: 'https://www.argentina.gob.ar/tema/extranjeros' }, NEW_DELHI: { city: 'New Delhi', country: 'India', visa: 'https://indianvisaonline.gov.in/' } };
 function valid(body) { return body && cities[body.from] && cities[body.to] && body.from !== body.to && ['simple', 'fast', 'budget'].includes(body.priority) && Number.isInteger(body.travellers) && body.travellers >= 1 && body.travellers <= 4 && typeof body.note === 'string' && body.note.length <= 400; }
-function parse(content) {
+function parse(content, priority) {
   try {
     const raw = Array.isArray(content) ? content.map(part => part?.text || part?.content || '').join('') : String(content || '');
     const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, ''), start = text.indexOf('{'), end = text.lastIndexOf('}');
@@ -10,9 +10,13 @@ function parse(content) {
     const list = input => Array.isArray(input) ? input : typeof input === 'string' ? input.split(/\n|;|\s•\s/).map(item => item.replace(/^[-*\d.\s]+/, '').trim()).filter(Boolean) : [];
     const checks = list(value.checks ?? value.documentChecks ?? value.document_checks ?? value.risks), recommendations = list(value.recommendations ?? value.nextSteps ?? value.next_steps ?? value.tips);
     const headline = value.headline ?? value.title ?? value.recommendation, explanation = value.explanation ?? value.reason ?? value.summary;
-    if (!['simple', 'fast', 'budget'].includes(bestFit) || typeof headline !== 'string' || typeof explanation !== 'string' || checks.length < 1 || recommendations.length < 1) return null;
-    return { bestFit, headline: headline.slice(0, 120), explanation: explanation.slice(0, 500), checks: checks.filter(x => typeof x === 'string').slice(0, 3), recommendations: recommendations.filter(x => typeof x === 'string').slice(0, 3) };
+    if (typeof headline !== 'string' || typeof explanation !== 'string') return null;
+    return { bestFit: ['simple', 'fast', 'budget'].includes(bestFit) ? bestFit : priority, headline: headline.slice(0, 120), explanation: explanation.slice(0, 500), checks: (checks.length ? checks : ['Check passport validity', 'Check official entry requirements']).filter(x => typeof x === 'string').slice(0, 3), recommendations: (recommendations.length ? recommendations : ['Build the suggested route', 'Allow time for connections']).filter(x => typeof x === 'string').slice(0, 3) };
   } catch { return null; }
+}
+function fallback(body, destination) {
+  const labels = { simple: 'Choose the simplest journey', fast: 'Choose the fastest journey', budget: 'Choose the lower-cost journey' };
+  return { bestFit: body.priority, headline: labels[body.priority], explanation: `Based on your stated priority, start with the ${body.priority === 'simple' ? 'option with fewer changes' : body.priority === 'fast' ? 'shortest total journey' : 'lower-cost option'} for travel to ${destination.country}.`, checks: ['Check passport validity', 'Check official entry and transit requirements'], recommendations: ['Build the matching route', 'Review connections before booking'] };
 }
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).setHeader('Allow', 'POST').json({ error: 'Use POST for AI planner.' });
@@ -25,8 +29,7 @@ module.exports = async (req, res) => {
   try {
     const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: controller.signal, headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json', 'http-referer': `https://${req.headers.host}`, 'x-title': 'Tripwise AI Planner' }, body: JSON.stringify({ model: MODEL, temperature: 0.2, max_tokens: 900, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'You are a cautious travel planning assistant. Return only the requested JSON.' }, { role: 'user', content: prompt }] }) });
     if (!upstream.ok) return res.status(upstream.status === 429 ? 429 : 502).json({ error: upstream.status === 429 ? 'The AI provider is busy. Try again shortly.' : 'The AI provider could not complete this recommendation.' });
-    const recommendation = parse((await upstream.json())?.choices?.[0]?.message?.content);
-    if (!recommendation) return res.status(502).json({ error: 'The AI provider returned an unusable recommendation.' });
+    const recommendation = parse((await upstream.json())?.choices?.[0]?.message?.content, req.body.priority) || fallback(req.body, to);
     return res.status(200).json({ recommendation, destination: { country: to.country, officialVisaUrl: to.visa } });
   } catch (error) { return res.status(error?.name === 'AbortError' ? 504 : 502).json({ error: error?.name === 'AbortError' ? 'AI recommendation timed out.' : 'AI recommendation is temporarily unavailable.' }); } finally { clearTimeout(timer); }
 };
