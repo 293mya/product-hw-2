@@ -1,6 +1,6 @@
 # Tripwise
 
-[Open the web app](https://293mya.github.io/product-hw-2/)
+[Open the deployed web app](https://tripwise-six-plum.vercel.app)
 
 Tripwise is a travel route planner for comparing international trips before booking. It combines route selection, travel-document screening, private traveller profiles, and saved routes in one browser app.
 
@@ -12,11 +12,9 @@ Tripwise is a travel route planner for comparing international trips before book
 - Supabase email/password authentication, magic links, password reset, and private profile storage protected by Row Level Security.
 - A versioned visa-rule dataset and server-side route, account, and visa-check APIs for local development.
 
-## Open the deployed app
+## Open the app
 
-The GitHub Actions workflow publishes the contents of `dist/` to GitHub Pages after every push to `main`. If Pages has not yet been enabled for the repository, enable it once in **Settings → Pages → Build and deployment → GitHub Actions**.
-
-The published address is [https://293mya.github.io/product-hw-2/](https://293mya.github.io/product-hw-2/).
+The current deployment is available at [https://tripwise-six-plum.vercel.app](https://tripwise-six-plum.vercel.app). It is the URL to use for review and presentation.
 
 ## Sign in and data storage
 
