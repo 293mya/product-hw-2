@@ -14,7 +14,23 @@ function assessment(value) {
   if (!lists.every(key => Array.isArray(value[key]) && value[key].length >= 2 && value[key].length <= 4 && value[key].every(item => typeof item === 'string' && item.trim() && item.length <= 240))) return null;
   return { score, level, explanation: value.explanation, risks: value.risks, recommendations: value.recommendations };
 }
-function parse(content) { const raw = typeof content === 'string' ? content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '') : JSON.stringify(content || ''); const start = raw.indexOf('{'), end = raw.lastIndexOf('}'); if (start < 0 || end < start) return null; try { return assessment(JSON.parse(raw.slice(start, end + 1))); } catch { return null; } }
+function parse(content) {
+  const raw = Array.isArray(content)
+    ? content.map(part => part?.text || part?.content || '').join('')
+    : typeof content === 'string' ? content : JSON.stringify(content || '');
+  const text = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  const start = text.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0, quoted = false, escaped = false;
+  for (let i = start; i < text.length; i += 1) {
+    const char = text[i];
+    if (quoted) { if (escaped) escaped = false; else if (char === '\\') escaped = true; else if (char === '"') quoted = false; continue; }
+    if (char === '"') quoted = true;
+    else if (char === '{') depth += 1;
+    else if (char === '}' && --depth === 0) { try { return assessment(JSON.parse(text.slice(start, i + 1))); } catch { return null; } }
+  }
+  return null;
+}
 function validRoute(route) {
   if (!route || typeof route !== 'object' || Array.isArray(route)) return false;
   const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
