@@ -2,7 +2,7 @@
 
 ## Live prototype
 
-[Open the clickable Tripwise prototype](https://tripwise-product-hw2.mmayyyyyyy.chatgpt.site)
+[Open the clickable Tripwise prototype](https://product-hw-2.pages.dev)
 
 Tripwise helps independent travellers compare door-to-door international routes and understand visa and transit requirements before booking.
 
@@ -48,6 +48,15 @@ The interactive flow is:
 8. Save the selected route locally in the browser.
 
 The prototype includes validation and a clear visa disclaimer: it does not make an immigration decision. Official entry requirements must always be checked before travelling.
+
+## AI Route Complexity Assessment
+
+The route-detail screen includes **AI Route Complexity**. It sends only the selected route's duration, transfer count, transport modes, waiting time and border-crossing count to the same-origin Cloudflare Pages Function at `POST /api/route-complexity`.
+
+- The Function calls OpenRouter's `openrouter/free` model server-side. `OPENROUTER_API_KEY` is a Cloudflare secret and is never shipped to `dist`.
+- Requests are validated, limited to 3 per minute per hashed client identifier at the edge, same-origin checked, body-size limited and schema constrained.
+- The UI shows loading, provider/validation errors and the real returned assessment: 1–10 score, level, explanation, risks and recommendations. It does not substitute a fallback AI answer.
+- For local Cloudflare development copy `.dev.vars.example` to `.dev.vars`, add a key locally, then run `npx wrangler pages dev dist`.
 
 ## Route-search algorithm
 
