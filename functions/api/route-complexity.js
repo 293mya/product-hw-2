@@ -68,6 +68,22 @@ function responseShape(data) {
   return `unexpected-${typeof content}`;
 }
 
+function upstreamErrorDetails(text) {
+  try {
+    const body = JSON.parse(text);
+    const message = body?.error?.message || body?.message || '';
+    const code = body?.error?.code || body?.error?.type || body?.code || body?.type || 'unknown';
+    return {
+      code: String(code).slice(0, 60),
+      // Response diagnostics never include the key or route payload; the short message is
+      // only exposed temporarily to make a misconfigured provider request observable.
+      message: String(message).replace(/[^\x20-\x7e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180)
+    };
+  } catch {
+    return { code: 'unknown', message: '' };
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   const origin = request.headers.get('Origin');
   const expectedOrigin = new URL(request.url).origin;
@@ -108,10 +124,10 @@ export async function onRequestPost({ request, env }) {
       body: JSON.stringify({
         model: AI_MODEL,
         temperature: 0.2,
-        reasoning: { enabled: false },
-        // This free reasoning model can consume the short budget before emitting its JSON.
-        // 1,200 keeps the response small while leaving enough room for the final schema output.
-        max_tokens: 1200,
+        // Liquid requires reasoning on this endpoint. Keep its private reasoning short,
+        // omit it from the response, and reserve enough completion tokens for the schema.
+        reasoning: { enabled: true, max_tokens: 512, exclude: true },
+        max_tokens: 2048,
         response_format: { type: 'json_schema', json_schema: ASSESSMENT_JSON_SCHEMA },
         messages: [
           { role: 'system', content: 'You are a cautious travel-operations analyst. Follow the requested JSON schema exactly.' },
@@ -128,9 +144,13 @@ export async function onRequestPost({ request, env }) {
     }
     if (!upstream.ok) {
       const errorText = await upstream.text();
-      const errorCode = String(errorText.match(/"(?:code|type)"\s*:\s*"([^"]+)"/)?.[1] || 'unknown').slice(0, 60);
-      console.warn(JSON.stringify({ event: 'route_complexity_upstream_error', attempt, model: AI_MODEL, status: upstream.status, errorCode, errorPreview: errorText.slice(0, 420) }));
-      return json({ error: 'The AI provider could not complete this assessment. Please try again later.' }, 502, { 'x-tripwise-ai-upstream-status': String(upstream.status), 'x-tripwise-ai-upstream-code': errorCode });
+      const details = upstreamErrorDetails(errorText);
+      console.warn(JSON.stringify({ event: 'route_complexity_upstream_error', attempt, model: AI_MODEL, status: upstream.status, errorCode: details.code, errorPreview: errorText.slice(0, 420) }));
+      return json({ error: 'The AI provider could not complete this assessment. Please try again later.' }, 502, {
+        'x-tripwise-ai-upstream-status': String(upstream.status),
+        'x-tripwise-ai-upstream-code': details.code,
+        'x-tripwise-ai-upstream-message': details.message || 'not_provided'
+      });
     }
     let data;
     const choice = {};
