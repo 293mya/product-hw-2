@@ -24,7 +24,8 @@ connections.forEach(([a,b,mode,minutes,price]) => {
 });
 const state = {
   route: 'search', history: [], loggedIn: false, results: [], selected: null, sort: 'balanced',
-  origin: null, destination: null, originAddress: '', destinationAddress: '', activeSegment: null, selectedAlternative: null
+  origin: null, destination: null, originAddress: '', destinationAddress: '', activeSegment: null, selectedAlternative: null,
+  savedRouteId: null
 };
 const titleCase = value => value.replace(/\b\w/g, char => char.toUpperCase());
 const fmtTime = minutes => {
@@ -40,6 +41,33 @@ const routeAddress = (city, direction) => {
   return direction === 'from' ? `${place} → ${cities[city].hub}` : `${cities[city].hub} → ${place}`;
 };
 const clone = object => JSON.parse(JSON.stringify(object));
+const SAVED_ROUTES_KEY = 'tripwise-saved-routes';
+
+function getSavedRoutes() {
+  const stored = JSON.parse(localStorage.getItem(SAVED_ROUTES_KEY) || 'null');
+  if (Array.isArray(stored)) return stored;
+  // Keep routes saved in the previous one-route demo version accessible.
+  const legacy = JSON.parse(localStorage.getItem('tripwise-route') || 'null');
+  if (!legacy) return [];
+  const migrated = [{ ...legacy, id: `route-${Date.now()}`, savedAt: new Date().toISOString() }];
+  localStorage.setItem(SAVED_ROUTES_KEY, JSON.stringify(migrated));
+  return migrated;
+}
+function putSavedRoutes(routes) { localStorage.setItem(SAVED_ROUTES_KEY, JSON.stringify(routes)); }
+function routeAlerts(route) {
+  const mainLegs = route.legs.filter(leg => leg.mode !== 'Local transfer');
+  const alerts = [{
+    level: 'important', icon: '🛂', title: 'Visa and entry requirements',
+    text: `Check entry rules for ${cities[route.destination].country} before booking. Requirements depend on nationality, passport, residence status and dates.`
+  }];
+  if (mainLegs.length > 1) alerts.push({
+    level: 'warning', icon: '⏱', title: 'Connection on this route',
+    text: `This itinerary has ${mainLegs.length - 1} connection${mainLegs.length > 2 ? 's' : ''}. Allow time for check-in and any transit requirements.`
+  });
+  return alerts;
+}
+function savedRouteById(id) { return getSavedRoutes().find(route => route.id === id); }
+function alertCount(route) { return routeAlerts(route).length; }
 
 function cityKey(value) {
   const normalized = (value || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -176,18 +204,22 @@ function detailsView() {
     '<section class="summary"><div class="metric"><b>€' + total + '</b>total cost</div><div class="metric"><b>' + fmtTime(time) + '</b>door-to-door time</div><div class="metric"><b>' + (route.legs.length - 2) + '</b>transport segments</div></section>' +
     '<section class="notice"><h3>Visa and entry</h3><p>Destination: ' + cities[route.destination].country + '. This is a demo warning only — official requirements depend on nationality, passport, residence status and dates.</p><button class="button" data-action="visa">Read the warning</button></section>' +
     '<section class="panel"><h2>Door-to-door itinerary</h2>' + route.legs.map((leg, index) => segmentCard(leg, index, true)).join('') + '</section>' +
-    '<div class="actions"><button class="button" data-action="reset-route">Reset changes</button><button class="button primary" data-action="save">Save route</button></div>', true);
+    '<div class="actions"><button class="button" data-action="reset-route">Reset changes</button><button class="button primary" data-action="save">' + (state.savedRouteId ? 'Save changes' : 'Save route') + '</button>' + (state.savedRouteId ? '<button class="button danger" data-action="confirm-delete">Delete saved route</button>' : '') + '</div>', true);
 }
 function tripsView() {
-  const saved = JSON.parse(localStorage.getItem('tripwise-route') || 'null');
-  if (!saved) return shell('My trips', 'Saved routes appear here.', '<div class="empty"><div class="icon">♡</div><h2>No saved routes yet</h2><p>Find a route and save it to return later.</p><button class="button primary" data-route="search">Find routes</button></div>');
-  return shell('My trips', 'Saved locally on this device for the demo.', '<article class="route-card"><div><h2>' + cities[saved.origin].name + ' → ' + cities[saved.destination].name + '</h2><p>€' + routeCost(saved) + ' · ' + fmtTime(routeTime(saved)) + '</p><span class="chip good">Saved</span></div><button class="button primary" data-action="open-saved">Open route</button></article>');
+  const saved = getSavedRoutes();
+  if (!saved.length) return shell('Saved trips', 'Your saved routes live here.', '<div class="empty"><div class="icon">♡</div><h2>No saved routes yet</h2><p>Find a route and keep it for later.</p><button class="button primary" data-route="search">Find routes</button></div>');
+  const cards = saved.map(route => '<article class="route-card"><div><p class="eyebrow">Saved ' + new Date(route.savedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '</p><h2>' + cities[route.origin].name + ' → ' + cities[route.destination].name + '</h2><p>€' + routeCost(route) + ' · ' + fmtTime(routeTime(route)) + ' · ' + (route.legs.length - 2) + ' main segment(s)</p><span class="chip good">Saved</span><span class="chip warn">' + alertCount(route) + ' alert' + (alertCount(route) === 1 ? '' : 's') + '</span></div><button class="button primary" data-action="open-saved" data-id="' + route.id + '">Open route</button></article>').join('');
+  return shell('Saved trips', saved.length + ' saved route' + (saved.length === 1 ? '' : 's') + ' on this device.', '<div class="route-list">' + cards + '</div>');
 }
 function profileView() {
   return shell('Traveller profile', 'Passport details will be used by the future visa-check integration.', '<section class="panel"><h2>Demo traveller</h2><p><b>Citizenship:</b> Brazil</p><p><b>Passport:</b> Brazil · valid until 2031</p></section><section class="notice"><b>Scope note</b><br>This demo does not store passport data or make a visa decision.</section>');
 }
 function alertsView() {
-  return shell('Travel alerts', 'Alerts are linked to a saved route in the full service.', '<div class="empty"><div class="icon">⚠</div><h2>No live alerts</h2><p>In production, alerts would notify travellers about visa rules, route changes and price changes.</p></div>');
+  const routes = getSavedRoutes();
+  if (!routes.length) return shell('Travel alerts', 'Alerts are created for saved routes.', '<div class="empty"><div class="icon">⚠</div><h2>No travel alerts yet</h2><p>Save a route to see its visa, transit and route notices here.</p><button class="button primary" data-route="search">Find routes</button></div>');
+  const cards = routes.flatMap(route => routeAlerts(route).map(alert => '<article class="alert-card ' + alert.level + '"><div><p class="eyebrow">' + cities[route.origin].name + ' → ' + cities[route.destination].name + '</p><h3>' + alert.icon + ' ' + alert.title + '</h3><p>' + alert.text + '</p></div><button class="button" data-action="open-saved" data-id="' + route.id + '">View route</button></article>')).join('');
+  return shell('Travel alerts', 'Review these notices before booking or travelling.', '<div class="route-list">' + cards + '</div>');
 }
 function render() {
   const views = { search:searchView, documents:documentsView, results:resultsView, details:detailsView, trips:tripsView, alerts:alertsView, profile:profileView };
@@ -219,7 +251,7 @@ document.addEventListener('click', event => {
     }
     state.results = createResults(state.origin, state.destination); state.selected = clone(state.results[0]); go('results'); return;
   }
-  if (action === 'open-route') { state.selected = clone(state.results[Number(element.dataset.index)]); state.activeSegment = null; go('details'); return; }
+  if (action === 'open-route') { state.selected = clone(state.results[Number(element.dataset.index)]); state.savedRouteId = null; state.activeSegment = null; go('details'); return; }
   if (action === 'change-segment') { state.activeSegment = Number(element.dataset.index); state.selectedAlternative = 0; render(); return; }
   if (action === 'pick-alternative') { state.activeSegment = Number(element.dataset.index); state.selectedAlternative = Number(element.dataset.option); render(); return; }
   if (action === 'apply-alternative') {
@@ -230,10 +262,26 @@ document.addEventListener('click', event => {
   }
   if (action === 'reset-route') { state.selected = clone(state.results[0]); state.activeSegment = null; render(); toast('Route reset.'); return; }
   if (action === 'save') {
-    localStorage.setItem('tripwise-route', JSON.stringify(state.selected));
-    toast('Route saved on this device.'); return;
+    const routes = getSavedRoutes();
+    const route = { ...clone(state.selected), id: state.savedRouteId || `route-${Date.now()}`, savedAt: new Date().toISOString() };
+    const existing = routes.findIndex(item => item.id === route.id);
+    if (existing === -1) routes.unshift(route); else routes[existing] = route;
+    putSavedRoutes(routes);
+    state.savedRouteId = route.id;
+    render(); toast(existing === -1 ? 'Route saved on this device.' : 'Saved route updated.'); return;
   }
-  if (action === 'open-saved') { state.selected = JSON.parse(localStorage.getItem('tripwise-route')); go('details'); return; }
+  if (action === 'open-saved') {
+    const saved = savedRouteById(element.dataset.id);
+    if (!saved) { toast('This saved route is no longer available.'); render(); return; }
+    state.selected = clone(saved); state.savedRouteId = saved.id; state.activeSegment = null; go('details'); return;
+  }
+  if (action === 'confirm-delete') {
+    modal('Delete saved route?', 'This will remove the route and its associated travel alerts from this device.', '<button class="button" data-action="close-modal">Cancel</button><button class="button danger" data-action="delete-saved">Delete</button>'); return;
+  }
+  if (action === 'delete-saved') {
+    putSavedRoutes(getSavedRoutes().filter(route => route.id !== state.savedRouteId));
+    state.selected = null; state.savedRouteId = null; document.querySelector('#modal-root').innerHTML = ''; go('trips'); toast('Saved route deleted.'); return;
+  }
   if (action === 'visa') { modal('Check visa requirements', 'The current demo does not make an immigration decision. Before travelling, verify rules through an official government source using the traveller’s nationality, passport and dates.', '<button class="button primary" data-action="close-modal">I understand</button>'); return; }
   if (action === 'close-modal') { document.querySelector('#modal-root').innerHTML = ''; return; }
 });
