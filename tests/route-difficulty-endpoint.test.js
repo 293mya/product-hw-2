@@ -1,0 +1,11 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const handler = require('../api/route-difficulty');
+
+const valid = { from: 'Brasília, Brazil', to: 'Buenos Aires, Argentina', date: '2027-01-14', transfers: 1, totalMinutes: 360, segments: ['Taxi', 'Flight'], countries: ['Brazil', 'Argentina'], documents: ['Citizenship: Brazil'] };
+function response() { const headers = {}; return { headers, statusCode: 0, setHeader(key, value) { headers[key] = value; }, end(value) { this.body = JSON.parse(value); } }; }
+async function call(body, options = {}) { const res = response(); await handler({ method: options.method || 'POST', body, headers: options.headers || {}, socket: { remoteAddress: options.ip || Math.random().toString() } }, res); return res; }
+
+test('rejects invalid payload and GET', async () => { const invalid = await call({}); assert.equal(invalid.statusCode, 400); const get = await call(valid, { method: 'GET' }); assert.equal(get.statusCode, 405); assert.equal(get.headers.Allow, 'POST'); });
+test('accepts countries and documents without exposing the key', async () => { const original = global.fetch; const oldKey = process.env.OPENROUTER_API_KEY; process.env.OPENROUTER_API_KEY = 'private-key'; global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"difficulty":"Easy","score":2,"reason":"Simple.","tips":["Book early."]}' } }] }) }); const res = await call(valid); assert.equal(res.statusCode, 200); assert.equal(JSON.stringify(res.body).includes('private-key'), false); global.fetch = original; process.env.OPENROUTER_API_KEY = oldKey; });
+test('returns 429, 502 and 504 correctly', async () => { const original = global.fetch; const oldKey = process.env.OPENROUTER_API_KEY; process.env.OPENROUTER_API_KEY = 'key'; global.fetch = async () => ({ ok: false, status: 429 }); assert.equal((await call(valid)).statusCode, 429); global.fetch = async () => ({ ok: false, status: 500 }); assert.equal((await call(valid)).statusCode, 502); global.fetch = async () => { const error = new Error('timeout'); error.name = 'AbortError'; throw error; }; assert.equal((await call(valid)).statusCode, 504); global.fetch = original; process.env.OPENROUTER_API_KEY = oldKey; });
