@@ -5,7 +5,7 @@
   const enc = x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let lastKey='',pending=false;
   async function assess(){
-    if(!window.S || typeof window.rs!=='function')return;
+    if(typeof S==='undefined' || typeof rs!=='function')return;
     const target=document.querySelector('.itinerary');
     if(!target){output.remove();lastKey='';return;}
     target.after(output);
