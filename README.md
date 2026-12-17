@@ -1,14 +1,26 @@
-# Tripwise — Product HW 2
+# Tripwise
 
-## Live prototype
+[Open the web app](https://293mya.github.io/product-hw-2/)
 
-[Open the clickable Tripwise prototype](https://tripwise-product-hw2.mmayyyyyyy.chatgpt.site)
+Tripwise is a travel route planner for comparing international trips before booking. It combines route selection, travel-document screening, private traveller profiles, and saved routes in one browser app.
 
-Tripwise helps independent travellers compare door-to-door international routes and understand visa and transit requirements before booking.
+## What is implemented
 
-## The problem
+- Route search for the supported demo cities, with fastest, cheapest, and balanced options.
+- Transport changes within a route and recalculated time and cost.
+- Travel-document and transit warnings. The app does not make immigration decisions.
+- Supabase email/password authentication, magic links, password reset, and private profile storage protected by Row Level Security.
+- A versioned visa-rule dataset and server-side route, account, and visa-check APIs for local development.
 
-Planning an international trip requires comparing carriers, prices, durations, transfers, and entry requirements. These decisions are often split across several services. Tripwise puts them into one route flow.
+## Open the deployed app
+
+The GitHub Actions workflow publishes the contents of `dist/` to GitHub Pages after every push to `main`. If Pages has not yet been enabled for the repository, enable it once in **Settings → Pages → Build and deployment → GitHub Actions**.
+
+The published address is [https://293mya.github.io/product-hw-2/](https://293mya.github.io/product-hw-2/).
+
+## Sign in and data storage
+
+The deployed client connects directly to Supabase. Create an account from the **Profile** screen, confirm the email if Supabase requests it, then save a traveller profile. Only the authenticated user can read or update their own profile. The public key in `dist/config.js` is a Supabase publishable client key; it is not a server secret.
 
 ## Product logic
 
