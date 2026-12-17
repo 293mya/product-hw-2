@@ -85,6 +85,14 @@ function normaliseList(value) {
   return value.split(/\n|;|\s•\s/).map(item => item.replace(/^[-*\d.\s]+/, '').trim()).filter(Boolean);
 }
 
+function responseShape(data) {
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return `content-string-${Math.min(content.length, 999)}`;
+  if (Array.isArray(content)) return `content-array-${content.length}`;
+  if (data?.error) return 'provider-error-object';
+  return `unexpected-${typeof content}`;
+}
+
 export async function onRequestPost({ request, env }) {
   const origin = request.headers.get('Origin');
   const expectedOrigin = new URL(request.url).origin;
@@ -133,12 +141,16 @@ export async function onRequestPost({ request, env }) {
   if (!upstream.ok) {
     return json({ error: 'The AI provider could not complete this assessment. Please try again later.' }, 502);
   }
+  let data;
   try {
-    const data = await upstream.json();
+    data = await upstream.json();
     const assessment = parseAssessment(data?.choices?.[0]?.message?.content);
     return json({ assessment });
-  } catch {
-    return json({ error: 'The AI provider returned an unusable assessment. Please try again.' }, 502);
+  } catch (error) {
+    return json({ error: 'The AI provider returned an unusable assessment. Please try again.' }, 502, {
+      'x-tripwise-ai-format': responseShape(data),
+      'x-tripwise-ai-parse': String(error?.message || 'unknown').slice(0, 80)
+    });
   }
 }
 
