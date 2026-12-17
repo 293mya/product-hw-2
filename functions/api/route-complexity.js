@@ -59,7 +59,9 @@ function promptFor(route) {
 
 function parseAssessment(content) {
   if (content && typeof content === 'object' && !Array.isArray(content)) {
-    return validateAssessment(content.json && typeof content.json === 'object' ? content.json : content);
+    const objectValue = content.json ?? content.parsed ?? content.value ?? content.text ?? content.content ?? content;
+    if (typeof objectValue === 'string') return parseAssessment(objectValue);
+    return validateAssessment(objectValue);
   }
   const raw = (typeof content === 'string' ? content : Array.isArray(content) ? content.map(part => part?.text || '').join('') : '').trim();
   const fenced = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
