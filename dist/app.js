@@ -1,30 +1,342 @@
 const app = document.querySelector('#app');
-const state = { route: 'search', loggedIn: false, saved: false, transport: 'taxi', history: [], afterAuth: 'details', editingSaved: false, pendingChanges: false, activeSegment: 'Airport transfer' };
-const info = { taxi: { title: 'Taxi to airport', time: '45 min', price: 18, icon: '🚕' }, bus: { title: 'Airport bus', time: '70 min', price: 6, icon: '🚌' }, train: { title: 'Train + Aeroexpress', time: '65 min', price: 9, icon: '🚆' } };
-function total() { return 222 + info[state.transport].price; }
-function duration() { return state.transport === 'taxi' ? '7h 25m' : state.transport === 'bus' ? '7h 50m' : '7h 45m'; }
+const cities = {
+  'sao paulo': { name: 'São Paulo', country: 'Brazil', hub: 'GRU', address: 'Avenida Paulista 1578, São Paulo, Brazil' },
+  'buenos aires': { name: 'Buenos Aires', country: 'Argentina', hub: 'EZE', address: 'Av. Corrientes 1234, Buenos Aires, Argentina' },
+  delhi: { name: 'Delhi', country: 'India', hub: 'DEL', address: 'Connaught Place, Delhi, India' }
+};
+const connections = [
+  ['sao paulo','buenos aires','Bus',2040,75], ['sao paulo','buenos aires','Flight',185,105],
+  ['sao paulo','delhi','Flight',930,690],
+  ['buenos aires','delhi','Flight',1035,730]
+];
+const graph = Object.fromEntries(Object.keys(cities).map(city => [city, []]));
+connections.forEach(([a,b,mode,minutes,price]) => {
+  graph[a].push({ from:a, to:b, mode, minutes, price });
+  graph[b].push({ from:b, to:a, mode, minutes, price });
+});
+const storedAccount = JSON.parse(localStorage.getItem('tripwise-demo-account') || 'null');
+const state = {
+  route: storedAccount ? 'search' : 'welcome', history: [], loggedIn: Boolean(storedAccount), account: storedAccount, authMode: 'register', results: [], selected: null, sort: 'balanced',
+  origin: null, destination: null, originAddress: '', destinationAddress: '', activeSegment: null, selectedAlternative: null,
+  savedRouteId: null
+};
+const titleCase = value => value.replace(/\b\w/g, char => char.toUpperCase());
+const fmtTime = minutes => {
+  const hours = Math.floor(minutes / 60), remainder = minutes % 60;
+  return hours ? `${hours}h${remainder ? ` ${remainder}m` : ''}` : `${remainder}m`;
+};
+const routeCost = route => route.legs.reduce((sum, leg) => sum + leg.price, 0);
+const routeTime = route => route.legs.reduce((sum, leg) => sum + leg.minutes, 0);
+const routeModes = route => [...new Set(route.legs.map(leg => leg.mode))].join(' + ');
+const routeAddress = (city, direction) => {
+  const preciseAddress = direction === 'from' ? state.originAddress : state.destinationAddress;
+  const place = preciseAddress || cities[city].address;
+  return direction === 'from' ? `${place} → ${cities[city].hub}` : `${cities[city].hub} → ${place}`;
+};
+const clone = object => JSON.parse(JSON.stringify(object));
+const SAVED_ROUTES_KEY = 'tripwise-saved-routes';
+
+function getSavedRoutes() {
+  const stored = JSON.parse(localStorage.getItem(SAVED_ROUTES_KEY) || 'null');
+  if (Array.isArray(stored)) return stored;
+  // Keep routes saved in the previous one-route demo version accessible.
+  const legacy = JSON.parse(localStorage.getItem('tripwise-route') || 'null');
+  if (!legacy) return [];
+  const migrated = [{ ...legacy, id: `route-${Date.now()}`, savedAt: new Date().toISOString() }];
+  localStorage.setItem(SAVED_ROUTES_KEY, JSON.stringify(migrated));
+  return migrated;
+}
+function putSavedRoutes(routes) { localStorage.setItem(SAVED_ROUTES_KEY, JSON.stringify(routes)); }
+function routeAlerts(route) {
+  const mainLegs = route.legs.filter(leg => leg.mode !== 'Local transfer');
+  const alerts = [{
+    level: 'important', icon: '🛂', title: 'Visa and entry requirements',
+    text: `Check entry rules for ${cities[route.destination].country} before booking. Requirements depend on nationality, passport, residence status and dates.`
+  }];
+  if (mainLegs.length > 1) alerts.push({
+    level: 'warning', icon: '⏱', title: 'Connection on this route',
+    text: `This itinerary has ${mainLegs.length - 1} connection${mainLegs.length > 2 ? 's' : ''}. Allow time for check-in and any transit requirements.`
+  });
+  return alerts;
+}
+function savedRouteById(id) { return getSavedRoutes().find(route => route.id === id); }
+function alertCount(route) { return routeAlerts(route).length; }
+
+function cityKey(value) {
+  const normalized = (value || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return Object.keys(cities).find(key => normalized.includes(key));
+}
+function dijkstra(start, finish, objective) {
+  const distance = Object.fromEntries(Object.keys(graph).map(node => [node, Infinity]));
+  const previous = {};
+  const remaining = new Set(Object.keys(graph));
+  const weight = edge => objective === 'fast' ? edge.minutes : objective === 'cheap' ? edge.price : edge.minutes + edge.price * 2;
+  distance[start] = 0;
+  while (remaining.size) {
+    let node = [...remaining].reduce((best, candidate) => distance[best] < distance[candidate] ? best : candidate);
+    if (distance[node] === Infinity || node === finish) break;
+    remaining.delete(node);
+    graph[node].forEach(edge => {
+      if (!remaining.has(edge.to)) return;
+      const alternative = distance[node] + weight(edge);
+      if (alternative < distance[edge.to]) { distance[edge.to] = alternative; previous[edge.to] = edge; }
+    });
+  }
+  if (!previous[finish] && start !== finish) return null;
+  const path = [];
+  for (let node = finish; node !== start;) { const edge = previous[node]; path.unshift(edge); node = edge.from; }
+  return path;
+}
+function makeRoute(legs, origin, destination, label) {
+  if (!legs) return null;
+  return {
+    label, origin, destination,
+    legs: [
+      { from:'address', to:origin, mode:'Local transfer', minutes:32, price:3, description:routeAddress(origin, 'from') },
+      ...legs,
+      { from:destination, to:'address', mode:'Local transfer', minutes:24, price:3, description:routeAddress(destination, 'to') }
+    ]
+  };
+}
+function allPaths(origin, destination) {
+  const paths = [];
+  function visit(city, legs, visited) {
+    if (city === destination) { paths.push(legs); return; }
+    if (legs.length === 3) return;
+    graph[city].forEach(edge => {
+      if (!visited.has(edge.to)) visit(edge.to, [...legs, edge], new Set([...visited, edge.to]));
+    });
+  }
+  visit(origin, [], new Set([origin]));
+  return paths;
+}
+function createResults(origin, destination) {
+  const routes = allPaths(origin, destination).map(legs => makeRoute(legs, origin, destination, 'Alternative')).filter(Boolean);
+  const score = (route, objective) => objective === 'fast' ? routeTime(route) : objective === 'cheap' ? routeCost(route) : routeTime(route) + routeCost(route) * 2;
+  const selected = [], seen = new Set();
+  const signature = route => route.legs.map(leg => leg.from + '-' + leg.to + '-' + leg.mode).join('|');
+  ['balanced', 'fast', 'cheap'].forEach(objective => {
+    const route = [...routes].sort((a, b) => score(a, objective) - score(b, objective))[0];
+    const key = route && signature(route);
+    if (!route || seen.has(key)) return;
+    seen.add(key);
+    selected.push({ ...route, label: objective === 'balanced' ? 'Recommended' : objective === 'fast' ? 'Fastest' : 'Cheapest' });
+  });
+  [...routes].sort((a, b) => score(a, 'balanced') - score(b, 'balanced')).forEach(route => {
+    const key = signature(route);
+    if (selected.length < 3 && !seen.has(key)) { seen.add(key); selected.push({ ...route, label: 'Alternative' }); }
+  });
+  return selected;
+}
 function go(route, keep = false) { if (!keep) state.history.push(state.route); state.route = route; render(); }
 function back() { state.route = state.history.pop() || 'search'; render(); }
-function toast(text) { const el = document.querySelector('#toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2800); }
-function shell(title, lead, body, withBack) { return (withBack ? '<div class="topline"><button class="back" data-action="back">← Back</button><span class="eyebrow">Tripwise</span></div>' : '<div class="eyebrow">Tripwise · routes without surprises</div>') + '<h1>' + title + '</h1>' + (lead ? '<p class="lead">' + lead + '</p>' : '') + body; }
-function searchView() { return shell('Where are you going?', 'Enter your route first. Then we will ask for passport details to check requirements.', '<section class="search-card"><div class="search-grid"><label class="field">From<input id="from" value="Moscow, centre"></label><label class="field">To<input id="to" value="Paris, France"></label><label class="field">Departure date<input id="date" type="date" value="2027-06-18"></label><label class="field">Travellers<select><option>1 traveller · Economy</option></select></label></div><div id="form-error"></div><div class="actions"><button class="button" data-route="empty-results">Show empty state</button><button class="button primary" data-action="to-documents">Continue</button></div></section>', false); }
-function documentsView() { return shell('Passport and citizenship', 'We use these details only to check visa and transit requirements for the route.', '<section class="search-card"><div class="field"><label>Citizenship</label><select id="citizenship"><option value="">Choose a country</option><option>Russia</option><option>Kazakhstan</option><option>Germany</option><option>France</option></select></div><div class="field"><label>Passport issuing country</label><select id="passport"><option value="">Choose a country</option><option>Russia</option><option>Kazakhstan</option><option>Germany</option><option>France</option></select></div><div class="field"><label>Passport valid until</label><input id="passport-date" type="date" value="2031-09-15"></div><div id="document-error"></div><div class="actions"><button class="button primary" data-action="find-routes">Find routes</button></div></section>', true); }
-function emptyResultsView() { return shell('No routes found', 'There are no matching routes for these search details.', '<div class="empty"><div class="icon">⌕</div><h2>Try a different search</h2><p>Change the city, date, or travel class.</p><button class="button primary" data-route="search">Change search</button></div>', true); }
-function resultsView() { const cards = [ ['Recommended', 'Best balance of price and time', '🚕  →  ✈️  →  ✈️  →  🚇', '7h 25m · 1 transfer', '€240'], ['Fastest', 'Shortest travel time', '🚕  →  ✈️  →  🚇', '6h 55m · 1 transfer', '€310'], ['Cheapest', 'Lowest total price', '🚌  →  ✈️  →  ✈️  →  🚇', '8h 10m · 1 transfer', '€228'] ]; return shell('Moscow → Paris', '18 June · 3 options checked for a Russian passport holder.', '<div class="notice"><b>How to choose?</b><br><span class="eyebrow">Recommended balances price and time. Fastest minimises travel time. Cheapest has the lowest total price.</span></div><div class="route-list">' + cards.map((c, i) => '<article class="route-card"><div><span class="chip ' + (i === 0 ? 'good' : i === 2 ? 'warn' : '') + '">' + c[0] + '</span><h3>' + c[1] + '</h3><p>' + c[2] + '</p><p>' + c[3] + ' · <b>' + c[4] + '</b></p></div><button class="button primary" data-route="details">Details</button></article>').join('') + '</div>', true); }
-function segments(editable) { const t = info[state.transport]; const change = (name) => editable ? '<button class="button" data-action="change-segment" data-segment="' + name + '">Change</button>' : ''; return '<section class="panel"><h2>Door-to-door itinerary</h2><div class="segment"><b>07:10 · ' + t.icon + ' ' + t.title + '</b><br><span>Home → SVO airport · ' + t.time + ' · €' + t.price + '</span>' + change('Airport transfer') + '</div><div class="segment"><b>08:30 · ✈️ Flight TK 412</b><br><span>Moscow SVO → Istanbul IST · 3h 55m · €175</span>' + change('Flight to Istanbul') + '</div><div class="segment"><b>13:10 · ✈️ Flight TK 1821</b><br><span>Istanbul IST → Paris CDG · 1h 25m · €37</span>' + change('Flight to Paris') + '</div><div class="segment"><b>14:50 · 🚇 Metro to hotel</b><br><span>CDG → central Paris · 35 min · €10</span>' + change('Metro to hotel') + '</div></section>'; }
-function detailsView() { return shell('Route details', 'Moscow centre → Paris centre · requirements checked for the selected passport.', '<section class="summary"><div class="metric"><b>' + duration() + '</b>total time</div><div class="metric"><b>€' + total() + '</b>total price</div><div class="metric"><b>€' + info[state.transport].price + '</b>to airport</div></section>' + segments(true) + '<section class="notice"><h3>Visa and transit</h3><p>A Schengen visa is required for a Russian passport holder. Transit in Istanbul is visa-free if you stay in the transit area.</p><button class="button" data-action="official">Open official source</button></section><div class="actions"><button class="button primary" data-action="save">Save route</button></div>', true); }
-function transportView() { return shell('Change: ' + state.activeSegment, 'Choose an alternative. Price and duration update immediately.', '<section class="route-list">' + Object.keys(info).map((key) => { const item = info[key]; return '<article class="route-card"><div><h3>' + item.icon + ' ' + item.title + '</h3><p>' + item.time + ' · €' + item.price + '</p></div><button class="button ' + (state.transport === key ? 'primary' : '') + '" data-action="pick-transport" data-value="' + key + '">' + (state.transport === key ? 'Selected' : 'Choose') + '</button></article>'; }).join('') + '</section><section class="notice"><b>New total:</b> €' + total() + ' · ' + duration() + '</section><div class="actions"><button class="button primary" data-action="apply-transport">Apply change</button></div>', true); }
-function authChoiceView() { return shell('Save this route', '€' + total() + ' · ' + duration() + ' · Paris. Sign in or create an account.', '<section class="panel"><div class="actions"><button class="button primary" data-route="login">I already have an account</button><button class="button" data-route="register">Create account</button></div><p class="eyebrow">After authentication, you will return to this route.</p></section>', true); }
-function loginView() { return shell('Sign in', 'Sign in to save this route.', '<section class="search-card"><label class="field">Email<input id="email" type="email" value="maria@example.com"></label><label class="field">Password<input id="password" type="password" value="password"></label><div class="actions"><button class="button primary" data-action="authenticate">Sign in and save</button><button class="button" data-route="register">Create account</button></div></section>', true); }
-function registerView() { return shell('Create account', 'Save this route and return to it later.', '<section class="search-card"><label class="field">Email<input type="email" placeholder="name@example.com"></label><label class="field">Password<input type="password" placeholder="At least 8 characters"></label><label class="field">Confirm password<input type="password"></label><div class="actions"><button class="button primary" data-action="authenticate">Create account and save</button><button class="button" data-route="login">I already have an account</button></div></section>', true); }
-function tripsView() { if (!state.saved) return shell('My trips', 'Saved routes appear here.', '<div class="empty"><div class="icon">♡</div><h2>No saved routes yet</h2><p>Find a route and save it to return later.</p><button class="button primary" data-route="search">Find routes</button></div>', false); return shell('My trips', '1 saved route.', '<article class="route-card"><div><h2>Moscow → Paris</h2><p>€' + total() + ' · ' + duration() + ' · ' + info[state.transport].title + ' + 2 flights</p><span class="chip good">Saved</span><span class="chip warn">Visa checked</span></div><div class="actions"><button class="button primary" data-route="saved-details">Open full route</button><button class="button danger" data-action="delete">Delete</button></div></article>', false); }
-function savedDetailsView() { const unsaved = state.pendingChanges ? '<section class="notice"><b>Unsaved route changes</b><br>Review the updated itinerary, then confirm whether you want to save it.</section><div class="actions"><button class="button primary" data-action="save-edit">Save changes</button><button class="button" data-action="discard">Discard changes</button></div>' : ''; return shell('My Paris trip', 'Saved · 18 June. Change any segment directly in the itinerary.', '<section class="summary"><div class="metric"><b>€' + total() + '</b>total price</div><div class="metric"><b>' + duration() + '</b>total time</div><div class="metric"><b>4</b>segments</div></section>' + segments(true) + '<section class="notice"><b>Visa and transit</b><br>Requirements checked for a Russian passport holder.</section>' + unsaved + '<div class="actions"><button class="button danger" data-action="delete">Delete trip</button></div>', true); }
-function editView() { return shell('Edit route', 'Changes apply only after you save them.', '<section class="panel"><h2>Current choice: ' + info[state.transport].title + '</h2><button class="button" data-route="transport">Choose another transport</button></section><section class="notice"><b>Current total:</b> €' + total() + ' · ' + duration() + '</section><div class="actions"><button class="button primary" data-action="save-edit">Save changes</button><button class="button" data-action="exit-edit">Leave without saving</button></div>', true); }
-function alertsView() { if (!state.saved) return shell('Travel alerts', 'Alerts appear when you save a route.', '<div class="empty"><div class="icon">⚠</div><h2>No alerts yet</h2><p>Save a trip to see visa, transit, and document reminders.</p><button class="button primary" data-route="search">Find routes</button></div>', false); return shell('Travel alerts', 'Moscow → Paris · action items before departure.', '<article class="alert-card"><div><h3>Schengen visa required</h3><p>Apply before your departure date. Passport: Russia.</p></div><button class="button" data-route="saved-details">View route</button></article><article class="alert-card"><div><h3>Transit in Istanbul</h3><p>No transit visa is needed if you remain in the transit area.</p></div><button class="button" data-action="complete-alert">Mark reviewed</button></article><article class="alert-card"><div><h3>Passport validity</h3><p>Your passport is valid until 15 September 2031.</p></div><button class="button" data-route="profile">Profile</button></article><section class="notice"><b>Before the trip</b><br>Check the official source again before booking or travelling.</section>', false); }
-function profileView() { return shell('Traveller profile', 'These details are used to check visa and transit requirements.', '<div class="profile-grid"><section class="panel"><h2>Passport details</h2><p><b>Citizenship:</b> Russia</p><p><b>Issuing country:</b> Russia</p><p><b>Valid until:</b> 15 September 2031</p><button class="button" data-action="profile-save">Edit passport</button></section><section class="panel"><h2>Travel documents</h2><p>No visas or residence permits added.</p><button class="button" data-action="profile-save">Add document</button></section></div><section class="notice"><b>Privacy</b><br>Your profile is used only to personalise entry and transit requirements.</section>', false); }
-function render() { const views = { search: searchView, documents: documentsView, results: resultsView, 'empty-results': emptyResultsView, details: detailsView, transport: transportView, 'auth-choice': authChoiceView, login: loginView, register: registerView, trips: tripsView, 'saved-details': savedDetailsView, edit: editView, alerts: alertsView, profile: profileView }; app.innerHTML = (views[state.route] || searchView)(); document.querySelectorAll('[data-route]').forEach((el) => el.classList.toggle('active', el.dataset.route === state.route)); document.querySelector('#user-status').textContent = state.loggedIn ? 'Signed in' : 'Guest'; }
+function toast(text) { const el = document.querySelector('#toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600); }
+function shell(title, lead, body, withBack = false) {
+  const header = withBack ? '<div class="topline"><button class="back" data-action="back">← Back</button><span class="eyebrow">Tripwise</span></div>' : '<div class="eyebrow">Tripwise · routes without surprises</div>';
+  return header + '<h1>' + title + '</h1>' + (lead ? '<p class="lead">' + lead + '</p>' : '') + body;
+}
+function modeBadge(mode) { return '<span class="chip">' + mode + '</span>'; }
+
+function welcomeView() {
+  return shell('Plan smarter trips', 'Create an account to keep routes, travel alerts and your traveller profile together.',
+    '<section class="search-card"><h2>Save your travel planning</h2><p>Keep routes on this device, review visa and connection alerts, and manage account details from one profile.</p><div class="actions"><button class="button primary" data-action="start-register">Create account</button><button class="button" data-action="start-login">Sign in</button><button class="link-button" data-action="continue-guest">Continue as guest</button></div></section><section class="panel"><h2>What you can do as a guest</h2><p>Search routes and compare options. Register at any time to save routes and keep your account information up to date.</p></section>');
+}
+function authView() {
+  const register = state.authMode === 'register';
+  const fields = register
+    ? '<label class="field">Email<input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></label><label class="field">Password<input id="account-password" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label><label class="field">Confirm password<input id="account-confirm-password" type="password" autocomplete="new-password" placeholder="Repeat password"></label>'
+    : '<label class="field">Email<input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></label><label class="field">Password<input id="account-password" type="password" autocomplete="current-password" placeholder="Your password"></label>';
+  return shell(register ? 'Create your account' : 'Sign in', register ? 'Use an email address you can access. This clickable demo keeps account data only in this browser.' : 'Sign in to continue with your demo account.',
+    '<section class="search-card"><div class="search-grid">' + fields + '</div><div id="account-error"></div><div class="actions"><button class="button primary" data-action="submit-account">' + (register ? 'Create account' : 'Sign in') + '</button><button class="button" data-action="switch-auth">' + (register ? 'I already have an account' : 'Create a new account') + '</button>' + (!register ? '<button class="link-button auth-link" data-action="magic-link">Sign in with Magic Link</button>' : '') + '</div></section>', true);
+}
+
+function searchView() {
+  const options = Object.values(cities).map(city => '<option value="' + city.name + ', ' + city.country + '"></option>').join('');
+  return shell('Plan a route', 'Demo network: Brazil, Argentina and India. Select any of the six directions to compare routes.',
+    '<section class="search-card"><div class="search-grid">' +
+      '<label class="field">From — city, country<input id="from" list="city-list" value="São Paulo, Brazil"></label>' +
+      '<label class="field">To — city, country<input id="to" list="city-list" value="Buenos Aires, Argentina"></label>' +
+      '<datalist id="city-list">' + options + '</datalist>' +
+      '<label class="field">Exact departure address <span class="eyebrow">optional</span><input id="from-address" placeholder="Home, hotel or station"></label>' +
+      '<label class="field">Exact arrival address <span class="eyebrow">optional</span><input id="to-address" placeholder="Hotel, home or station"></label>' +
+      '<label class="field">Departure date<input id="date" type="date" value="2026-12-18"></label>' +
+      '<label class="field">Travellers<select><option value="1">1 traveller</option><option value="2">2 travellers</option><option value="3">3 travellers</option><option value="4">4 travellers</option></select></label>' +
+    '</div><div id="form-error"></div><div class="actions"><button class="button primary" data-action="find-routes">Find routes</button></div></section>' +
+    '<section class="panel"><h2>How it works</h2><p>Tell us where you are leaving from and where you are going. We build a door-to-door route, compare time and cost, and show where transport can be replaced.</p></section>', false);
+}
+function documentsView() {
+  return shell('Travel documents', 'We use these details to show the relevant entry warning for the route. They are not saved in this demo.',
+    '<section class="search-card"><div class="search-grid">' +
+      '<label class="field">Citizenship <span class="required">Required</span><select id="citizenship"><option value="">Select citizenship</option><option>Brazil</option><option>Argentina</option><option>India</option></select></label>' +
+      '<label class="field">Passport issuing country <span class="required">Required</span><select id="passport"><option value="">Select issuing country</option><option>Brazil</option><option>Argentina</option><option>India</option></select></label>' +
+      '<label class="field">Passport expiry date<input id="passport-expiry" type="date" value="2031-09-15"></label>' +
+      '<label class="field">Residence permit <span class="eyebrow">optional</span><select id="residence"><option>None</option><option>Schengen area</option><option>United States</option></select></label>' +
+    '</div><section class="notice"><b>Why we ask</b><br>Visa and transit rules can depend on citizenship, the passport you use, residence permits and travel dates.</section><div id="document-error"></div><div class="actions"><button class="button primary" data-action="show-routes">Show routes</button></div></section>', true);
+}
+function routeSketch(route) {
+  const legs = route.legs;
+  const labels = legs.map(leg => leg.mode === 'Local transfer' ? 'LOCAL' : leg.mode.toUpperCase());
+  const width = Math.max(220, labels.length * 62);
+  const points = labels.map((_, index) => 18 + index * ((width - 36) / Math.max(labels.length - 1, 1)));
+  return '<svg class="route-sketch" viewBox="0 0 ' + width + ' 54" role="img" aria-label="Transport route">' +
+    '<line x1="' + points[0] + '" y1="20" x2="' + points[points.length - 1] + '" y2="20" stroke="#94a3b8" stroke-width="2"/>' +
+    points.map((point, index) => '<circle cx="' + point + '" cy="20" r="9" fill="' + (labels[index] === 'FLIGHT' ? '#2563eb' : '#f3c645') + '"/><text x="' + point + '" y="44" text-anchor="middle" font-size="9" fill="#334155">' + labels[index] + '</text>').join('') +
+  '</svg>';
+}
+function resultsView() {
+  const route = state.selected || state.results[0];
+  if (!route) return searchView();
+  const cards = state.results.map((result, index) =>
+    '<article class="route-card route-choice"><div>' + routeSketch(result) +
+      '<h3>' + result.legs.filter(leg => leg.mode !== 'Local transfer').map(leg => leg.mode + ' to ' + cities[leg.to].name).join(' · ') + '</h3>' +
+      '<p>' + fmtTime(routeTime(result)) + ' door to door · ' + (result.legs.length - 2) + ' main segment(s)</p>' +
+      '<p><b>€' + routeCost(result) + '</b> · ' + result.label + '</p>' +
+    '</div><button class="button primary" data-action="open-route" data-index="' + index + '">Details</button></article>'
+  ).join('');
+  return shell(cities[route.origin].name + ' → ' + cities[route.destination].name, 'Each option shows the sequence of transport, its total time and its total price.', '<div class="route-list">' + cards + '</div>', true);
+}
+function segmentCard(leg, index, editable) {
+  const canChange = editable && leg.mode !== 'Local transfer';
+  const alternativeList = canChange && state.activeSegment === index ? alternativesFor(leg, index) : '';
+  const description = leg.description || (cities[leg.from].name + ' → ' + cities[leg.to].name);
+  return '<div class="segment"><b>' + modeBadge(leg.mode) + ' ' + description + '</b><br><span>' + fmtTime(leg.minutes) + ' · €' + leg.price + '</span>' +
+    (canChange ? '<button class="button" aria-expanded="' + (state.activeSegment === index) + '" data-action="change-segment" data-index="' + index + '">Change transport</button>' : '') + alternativeList + '</div>';
+}
+function optionsForLeg(leg) {
+  const isCurrent = edge => edge.mode === leg.mode && edge.minutes === leg.minutes && edge.price === leg.price;
+  return graph[leg.from].filter(edge => edge.to === leg.to).sort((a, b) => Number(isCurrent(b)) - Number(isCurrent(a)));
+}
+function alternativesFor(leg, index) {
+  const alternatives = optionsForLeg(leg);
+  if (alternatives.length < 2) return '<p class="eyebrow">No alternate transport in the current demo network.</p>';
+  return '<div class="route-list segment-options">' + alternatives.map((edge, optionIndex) => {
+    const active = state.selectedAlternative === optionIndex;
+    const deltaPrice = edge.price - leg.price;
+    const deltaTime = edge.minutes - leg.minutes;
+    return '<button class="button ' + (active ? 'primary' : '') + '" data-action="pick-alternative" data-index="' + index + '" data-option="' + optionIndex + '">' +
+      edge.mode + ' · €' + edge.price + ' · ' + fmtTime(edge.minutes) +
+      (optionIndex === 0 ? ' · Current' : ' (' + (deltaPrice > 0 ? '+' : '') + '€' + deltaPrice + ', ' + (deltaTime < 0 ? '' : '+') + fmtTime(deltaTime) + ')') + '</button>';
+  }).join('') + '<div class="actions"><button class="button primary" data-action="apply-alternative" data-index="' + index + '">Apply transport change</button><button class="button" data-action="close-transport">Close</button></div></div>';
+}
+function detailsView() {
+  const route = state.selected;
+  if (!route) return resultsView();
+  const total = routeCost(route), time = routeTime(route);
+  return shell('Route details', cities[route.origin].address + ' → ' + cities[route.destination].address,
+    '<section class="summary"><div class="metric"><b>€' + total + '</b>total cost</div><div class="metric"><b>' + fmtTime(time) + '</b>door-to-door time</div><div class="metric"><b>' + (route.legs.length - 2) + '</b>transport segments</div></section>' +
+    '<section class="notice"><h3>Visa and entry</h3><p>Destination: ' + cities[route.destination].country + '. This is a demo warning only — official requirements depend on nationality, passport, residence status and dates.</p><button class="button" data-action="visa">Read the warning</button></section>' +
+    '<section class="panel"><h2>Door-to-door itinerary</h2>' + route.legs.map((leg, index) => segmentCard(leg, index, true)).join('') + '</section>' +
+    '<div class="actions"><button class="button" data-action="reset-route">Reset changes</button><button class="button primary" data-action="save">' + (state.savedRouteId ? 'Save changes' : 'Save route') + '</button>' + (state.savedRouteId ? '<button class="button danger" data-action="confirm-delete">Delete saved route</button>' : '') + '</div>', true);
+}
+function tripsView() {
+  const saved = getSavedRoutes();
+  if (!saved.length) return shell('Saved trips', 'Your saved routes live here.', '<div class="empty"><div class="icon">♡</div><h2>No saved routes yet</h2><p>Find a route and keep it for later.</p><button class="button primary" data-route="search">Find routes</button></div>');
+  const cards = saved.map(route => '<article class="route-card"><div><p class="eyebrow">Saved ' + new Date(route.savedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '</p><h2>' + cities[route.origin].name + ' → ' + cities[route.destination].name + '</h2><p>€' + routeCost(route) + ' · ' + fmtTime(routeTime(route)) + ' · ' + (route.legs.length - 2) + ' main segment(s)</p><span class="chip good">Saved</span><span class="chip warn">' + alertCount(route) + ' alert' + (alertCount(route) === 1 ? '' : 's') + '</span></div><button class="button primary" data-action="open-saved" data-id="' + route.id + '">Open route</button></article>').join('');
+  return shell('Saved trips', saved.length + ' saved route' + (saved.length === 1 ? '' : 's') + ' on this device.', '<div class="route-list">' + cards + '</div>');
+}
+function profileView() {
+  if (!state.account) return shell('Traveller profile', 'Sign in or create an account to manage your details and keep saved routes.', '<section class="empty"><div class="icon">◉</div><h2>Your account is not set up</h2><p>Register to save account details, routes and travel alerts in the demo.</p><button class="button primary" data-action="start-register">Create account</button><button class="button" data-action="start-login">Sign in</button></section>');
+  return shell('Traveller profile', 'Manage your account and travel information.',
+    '<section class="panel"><h2>Account</h2><div class="profile-grid"><label class="field">Email address<input id="profile-email" type="email" value="' + state.account.email + '" autocomplete="email"></label><div><p class="eyebrow">Account status</p><p><span class="chip good">Active</span></p></div></div><div class="actions"><button class="button primary" data-action="save-email">Update email</button></div></section>' +
+    '<section class="panel"><h2>Change password</h2><p>Choose a password with at least 8 characters.</p><div class="search-grid"><label class="field">Current password<input id="current-password" type="password" autocomplete="current-password"></label><label class="field">New password<input id="new-password" type="password" autocomplete="new-password"></label><label class="field">Confirm new password<input id="confirm-new-password" type="password" autocomplete="new-password"></label></div><div id="profile-error"></div><div class="actions"><button class="button primary" data-action="change-password">Update password</button></div></section>' +
+    '<section class="panel"><h2>Traveller information</h2><p><b>Citizenship:</b> Brazil</p><p><b>Passport:</b> Brazil · valid until 2031</p><p class="eyebrow">Passport data is not stored in this clickable demo.</p></section><div class="actions"><button class="button danger" data-action="logout">Sign out</button></div>');
+}
+function alertsView() {
+  const routes = getSavedRoutes();
+  if (!routes.length) return shell('Travel alerts', 'Alerts are created for saved routes.', '<div class="empty"><div class="icon">⚠</div><h2>No travel alerts yet</h2><p>Save a route to see its visa, transit and route notices here.</p><button class="button primary" data-route="search">Find routes</button></div>');
+  const cards = routes.flatMap(route => routeAlerts(route).map(alert => '<article class="alert-card ' + alert.level + '"><div><p class="eyebrow">' + cities[route.origin].name + ' → ' + cities[route.destination].name + '</p><h3>' + alert.icon + ' ' + alert.title + '</h3><p>' + alert.text + '</p></div><button class="button" data-action="open-saved" data-id="' + route.id + '">View route</button></article>')).join('');
+  return shell('Travel alerts', 'Review these notices before booking or travelling.', '<div class="route-list">' + cards + '</div>');
+}
+function render() {
+  const views = { welcome:welcomeView, auth:authView, search:searchView, documents:documentsView, results:resultsView, details:detailsView, trips:tripsView, alerts:alertsView, profile:profileView };
+  app.innerHTML = (views[state.route] || searchView)();
+  document.querySelectorAll('[data-route]').forEach(element => element.classList.toggle('active', element.dataset.route === state.route));
+  document.querySelector('#user-status').textContent = state.account ? state.account.email : 'Guest';
+}
 function modal(title, text, buttons) { document.querySelector('#modal-root').innerHTML = '<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true"><h2>' + title + '</h2><p>' + text + '</p><div class="actions">' + buttons + '</div></section></div>'; }
-document.addEventListener('click', (event) => { const el = event.target.closest('button,a'); if (!el) return; const route = el.dataset.route; const action = el.dataset.action; if (['alerts', 'profile'].includes(route) && !state.loggedIn) { event.preventDefault(); event.stopImmediatePropagation(); state.afterAuth = route; go('auth-choice'); } if (action === 'complete-alert') { event.preventDefault(); event.stopImmediatePropagation(); toast('Transit alert marked as reviewed.'); } if (action === 'profile-save') { event.preventDefault(); event.stopImmediatePropagation(); toast('Profile changes saved in this prototype.'); } }, true);
-document.addEventListener('click', (event) => { const el = event.target.closest('button,a'); if (!el) return; const action = el.dataset.action; if (action === 'change-segment') { event.preventDefault(); event.stopImmediatePropagation(); state.editingSaved = state.route === 'saved-details'; state.activeSegment = el.dataset.segment; go('transport'); } if (action === 'apply-transport') { event.preventDefault(); event.stopImmediatePropagation(); if (state.editingSaved) { state.pendingChanges = true; go('saved-details'); } else { go('details'); toast('Transport updated. Total price recalculated.'); } } if (action === 'save-edit') { event.preventDefault(); event.stopImmediatePropagation(); modal('Save route changes?', 'The selected segment, total price, and duration will replace the saved route.', '<button class="button" data-action="stay">Cancel</button><button class="button primary" data-action="confirm-save-edit">Save changes</button>'); } if (action === 'confirm-save-edit') { event.preventDefault(); event.stopImmediatePropagation(); state.pendingChanges = false; state.editingSaved = false; document.querySelector('#modal-root').innerHTML = ''; go('saved-details'); toast('Route changes saved.'); } if (action === 'discard' && state.pendingChanges) { event.preventDefault(); event.stopImmediatePropagation(); state.pendingChanges = false; state.editingSaved = false; go('saved-details'); toast('Changes discarded.'); } }, true);
-document.addEventListener('click', (event) => { const el = event.target.closest('button,a'); if (!el) return; if (el.dataset.route) { event.preventDefault(); if (el.dataset.route === 'trips' && !state.loggedIn) { state.afterAuth = 'trips'; go('auth-choice'); } else go(el.dataset.route); return; } const action = el.dataset.action; if (!action) return; if (action === 'back') return back(); if (action === 'to-documents') { const from = document.querySelector('#from').value.trim(); const to = document.querySelector('#to').value.trim(); const date = document.querySelector('#date').value; if (!from || !to || !date) { document.querySelector('#form-error').innerHTML = '<div class="form-error">Complete the cities and date.</div>'; return; } go('documents'); return; } if (action === 'find-routes') { if (!document.querySelector('#citizenship').value || !document.querySelector('#passport').value) { document.querySelector('#document-error').innerHTML = '<div class="form-error">Choose citizenship and passport issuing country.</div>'; return; } go('results'); return; } if (action === 'pick-transport') { state.transport = el.dataset.value; render(); return; } if (action === 'apply-transport') { go('details'); toast('Transport updated. Total price recalculated.'); return; } if (action === 'official') { toast('The official source opens in a new tab in the full product.'); return; } if (action === 'save') { if (!state.loggedIn) { state.afterAuth = 'saved-details'; go('auth-choice'); } else { state.saved = true; go('saved-details'); toast('Route saved to My trips.'); } return; } if (action === 'authenticate') { state.loggedIn = true; state.saved = true; go(state.afterAuth || 'saved-details'); toast('Done! Route saved.'); return; } if (action === 'save-edit') { go('saved-details'); toast('Changes saved.'); return; } if (action === 'exit-edit') { modal('Leave without saving?', 'Your route changes will be lost.', '<button class="button" data-action="stay">Stay</button><button class="button danger" data-action="discard">Leave</button>'); return; } if (action === 'stay') { document.querySelector('#modal-root').innerHTML = ''; return; } if (action === 'discard') { document.querySelector('#modal-root').innerHTML = ''; go('saved-details'); return; } if (action === 'delete') { modal('Delete trip?', 'The route and its related alerts will be removed.', '<button class="button" data-action="stay">Cancel</button><button class="button danger" data-action="confirm-delete">Delete</button>'); return; } if (action === 'confirm-delete') { state.saved = false; document.querySelector('#modal-root').innerHTML = ''; go('trips'); toast('Trip deleted.'); return; } if (action === 'logout') { state.loggedIn = false; state.saved = false; go('search'); toast('You signed out.'); } });
+document.addEventListener('click', event => {
+  const element = event.target.closest('button,a');
+  if (!element) return;
+  if (element.dataset.route) { event.preventDefault(); go(element.dataset.route); return; }
+  const action = element.dataset.action;
+  if (!action) return;
+  if (action === 'continue-guest') { state.route = 'search'; state.history = []; render(); return; }
+  if (action === 'start-register') { state.authMode = 'register'; go('auth'); return; }
+  if (action === 'start-login') { state.authMode = 'login'; go('auth'); return; }
+  if (action === 'switch-auth') { state.authMode = state.authMode === 'register' ? 'login' : 'register'; render(); return; }
+  if (action === 'magic-link') { modal('Magic Link', 'Magic Link is the password-free fallback. The Supabase project and schema are preserved, but this static demo has no browser-safe project key configured, so it cannot honestly send an email yet. Use email and password here, or add the Supabase public configuration before enabling delivery.', '<button class="button primary" data-action="close-modal">I understand</button>'); return; }
+  if (action === 'submit-account') {
+    const email = document.querySelector('#account-email').value.trim().toLowerCase();
+    const password = document.querySelector('#account-password').value;
+    const confirm = document.querySelector('#account-confirm-password');
+    if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8 || (confirm && password !== confirm.value)) {
+      document.querySelector('#account-error').innerHTML = '<div class="form-error">Enter a valid email and a matching password with at least 8 characters.</div>'; return;
+    }
+    state.account = { email }; state.loggedIn = true; localStorage.setItem('tripwise-demo-account', JSON.stringify(state.account)); state.route = 'search'; state.history = []; render(); toast(state.authMode === 'register' ? 'Account created for this demo.' : 'Signed in.'); return;
+  }
+  if (action === 'save-email') {
+    const email = document.querySelector('#profile-email').value.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) { document.querySelector('#profile-error').innerHTML = '<div class="form-error">Enter a valid email address.</div>'; return; }
+    state.account.email = email; localStorage.setItem('tripwise-demo-account', JSON.stringify(state.account)); render(); toast('Email address updated.'); return;
+  }
+  if (action === 'change-password') {
+    const current = document.querySelector('#current-password').value;
+    const password = document.querySelector('#new-password').value;
+    const confirm = document.querySelector('#confirm-new-password').value;
+    if (!current || password.length < 8 || password !== confirm) { document.querySelector('#profile-error').innerHTML = '<div class="form-error">Enter your current password and matching new passwords with at least 8 characters.</div>'; return; }
+    document.querySelector('#profile-error').innerHTML = ''; document.querySelector('#current-password').value = ''; document.querySelector('#new-password').value = ''; document.querySelector('#confirm-new-password').value = ''; toast('Password updated for this demo session.'); return;
+  }
+  if (action === 'logout') { localStorage.removeItem('tripwise-demo-account'); state.account = null; state.loggedIn = false; state.route = 'welcome'; state.history = []; render(); toast('Signed out.'); return; }
+  if (action === 'back') { back(); return; }
+  if (action === 'find-routes') {
+    const origin = cityKey(document.querySelector('#from').value), destination = cityKey(document.querySelector('#to').value);
+    if (!origin || !destination || origin === destination) {
+      document.querySelector('#form-error').innerHTML = '<div class="form-error">Choose two different supported cities.</div>'; return;
+    }
+    state.origin = origin; state.destination = destination;
+    state.originAddress = document.querySelector('#from-address').value.trim();
+    state.destinationAddress = document.querySelector('#to-address').value.trim();
+    go('documents'); return;
+  }
+  if (action === 'show-routes') {
+    if (!document.querySelector('#citizenship').value || !document.querySelector('#passport').value) {
+      document.querySelector('#document-error').innerHTML = '<div class="form-error">Select citizenship and passport issuing country.</div>'; return;
+    }
+    state.results = createResults(state.origin, state.destination); state.selected = clone(state.results[0]); go('results'); return;
+  }
+  if (action === 'open-route') { state.selected = clone(state.results[Number(element.dataset.index)]); state.savedRouteId = null; state.activeSegment = null; go('details'); return; }
+  if (action === 'change-segment') { const index = Number(element.dataset.index); state.activeSegment = state.activeSegment === index ? null : index; state.selectedAlternative = state.activeSegment === null ? null : 0; render(); return; }
+  if (action === 'close-transport') { state.activeSegment = null; state.selectedAlternative = null; render(); return; }
+  if (action === 'pick-alternative') { state.activeSegment = Number(element.dataset.index); state.selectedAlternative = Number(element.dataset.option); render(); return; }
+  if (action === 'apply-alternative') {
+    if (state.selectedAlternative === null) { toast('Choose a transport option first.'); return; }
+    const index = Number(element.dataset.index), current = state.selected.legs[index];
+    state.selected.legs[index] = clone(optionsForLeg(current)[state.selectedAlternative]);
+    state.activeSegment = null; state.selectedAlternative = null; render(); toast('Transport updated. Total recalculated.'); return;
+  }
+  if (action === 'reset-route') { state.selected = clone(state.results[0]); state.activeSegment = null; render(); toast('Route reset.'); return; }
+  if (action === 'save') {
+    const routes = getSavedRoutes();
+    const route = { ...clone(state.selected), id: state.savedRouteId || `route-${Date.now()}`, savedAt: new Date().toISOString() };
+    const existing = routes.findIndex(item => item.id === route.id);
+    if (existing === -1) routes.unshift(route); else routes[existing] = route;
+    putSavedRoutes(routes);
+    state.savedRouteId = route.id;
+    render(); toast(existing === -1 ? 'Route saved on this device.' : 'Saved route updated.'); return;
+  }
+  if (action === 'open-saved') {
+    const saved = savedRouteById(element.dataset.id);
+    if (!saved) { toast('This saved route is no longer available.'); render(); return; }
+    state.selected = clone(saved); state.savedRouteId = saved.id; state.activeSegment = null; go('details'); return;
+  }
+  if (action === 'confirm-delete') {
+    modal('Delete saved route?', 'This will remove the route and its associated travel alerts from this device.', '<button class="button" data-action="close-modal">Cancel</button><button class="button danger" data-action="delete-saved">Delete</button>'); return;
+  }
+  if (action === 'delete-saved') {
+    putSavedRoutes(getSavedRoutes().filter(route => route.id !== state.savedRouteId));
+    state.selected = null; state.savedRouteId = null; document.querySelector('#modal-root').innerHTML = ''; go('trips'); toast('Saved route deleted.'); return;
+  }
+  if (action === 'visa') { modal('Check visa requirements', 'The current demo does not make an immigration decision. Before travelling, verify rules through an official government source using the traveller’s nationality, passport and dates.', '<button class="button primary" data-action="close-modal">I understand</button>'); return; }
+  if (action === 'close-modal') { document.querySelector('#modal-root').innerHTML = ''; return; }
+});
 render();

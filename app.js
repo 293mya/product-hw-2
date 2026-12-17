@@ -1,15 +1,13 @@
 const app = document.querySelector('#app');
 const cities = {
   'sao paulo': { name: 'São Paulo', country: 'Brazil', hub: 'GRU', address: 'Avenida Paulista 1578, São Paulo, Brazil' },
-  'rio de janeiro': { name: 'Rio de Janeiro', country: 'Brazil', hub: 'GIG', address: 'Copacabana, Rio de Janeiro, Brazil' },
   'buenos aires': { name: 'Buenos Aires', country: 'Argentina', hub: 'EZE', address: 'Av. Corrientes 1234, Buenos Aires, Argentina' },
-  santiago: { name: 'Santiago', country: 'Chile', hub: 'SCL', address: 'Providencia, Santiago, Chile' }
+  delhi: { name: 'Delhi', country: 'India', hub: 'DEL', address: 'Connaught Place, Delhi, India' }
 };
 const connections = [
-  ['sao paulo','rio de janeiro','Bus',360,24], ['sao paulo','rio de janeiro','Flight',70,54],
   ['sao paulo','buenos aires','Bus',2040,75], ['sao paulo','buenos aires','Flight',185,105],
-  ['rio de janeiro','buenos aires','Flight',190,115],
-  ['buenos aires','santiago','Bus',1200,48], ['buenos aires','santiago','Flight',120,84]
+  ['sao paulo','delhi','Flight',930,690],
+  ['buenos aires','delhi','Flight',1035,730]
 ];
 const graph = Object.fromEntries(Object.keys(cities).map(city => [city, []]));
 connections.forEach(([a,b,mode,minutes,price]) => {
@@ -149,12 +147,12 @@ function authView() {
     ? '<label class="field">Email<input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></label><label class="field">Password<input id="account-password" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label><label class="field">Confirm password<input id="account-confirm-password" type="password" autocomplete="new-password" placeholder="Repeat password"></label>'
     : '<label class="field">Email<input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></label><label class="field">Password<input id="account-password" type="password" autocomplete="current-password" placeholder="Your password"></label>';
   return shell(register ? 'Create your account' : 'Sign in', register ? 'Use an email address you can access. This clickable demo keeps account data only in this browser.' : 'Sign in to continue with your demo account.',
-    '<section class="search-card"><div class="search-grid">' + fields + '</div><div id="account-error"></div><div class="actions"><button class="button primary" data-action="submit-account">' + (register ? 'Create account' : 'Sign in') + '</button><button class="button" data-action="switch-auth">' + (register ? 'I already have an account' : 'Create a new account') + '</button></div></section>', true);
+    '<section class="search-card"><div class="search-grid">' + fields + '</div><div id="account-error"></div><div class="actions"><button class="button primary" data-action="submit-account">' + (register ? 'Create account' : 'Sign in') + '</button><button class="button" data-action="switch-auth">' + (register ? 'I already have an account' : 'Create a new account') + '</button>' + (!register ? '<button class="link-button auth-link" data-action="magic-link">Sign in with Magic Link</button>' : '') + '</div></section>', true);
 }
 
 function searchView() {
   const options = Object.values(cities).map(city => '<option value="' + city.name + ', ' + city.country + '"></option>').join('');
-  return shell('Plan a route', 'Demo network: Brazil, Argentina and Chile. Choose any supported direction to compare direct and connecting routes.',
+  return shell('Plan a route', 'Demo network: Brazil, Argentina and India. Select any of the six directions to compare routes.',
     '<section class="search-card"><div class="search-grid">' +
       '<label class="field">From — city, country<input id="from" list="city-list" value="São Paulo, Brazil"></label>' +
       '<label class="field">To — city, country<input id="to" list="city-list" value="Buenos Aires, Argentina"></label>' +
@@ -169,8 +167,8 @@ function searchView() {
 function documentsView() {
   return shell('Travel documents', 'We use these details to show the relevant entry warning for the route. They are not saved in this demo.',
     '<section class="search-card"><div class="search-grid">' +
-      '<label class="field">Citizenship<select id="citizenship"><option value="">Select citizenship</option><option>Brazil</option><option>Argentina</option><option>Chile</option><option>India</option></select></label>' +
-      '<label class="field">Passport issuing country<select id="passport"><option value="">Select issuing country</option><option>Brazil</option><option>Argentina</option><option>Chile</option><option>India</option></select></label>' +
+      '<label class="field">Citizenship <span class="required">Required</span><select id="citizenship"><option value="">Select citizenship</option><option>Brazil</option><option>Argentina</option><option>India</option></select></label>' +
+      '<label class="field">Passport issuing country <span class="required">Required</span><select id="passport"><option value="">Select issuing country</option><option>Brazil</option><option>Argentina</option><option>India</option></select></label>' +
       '<label class="field">Passport expiry date<input id="passport-expiry" type="date" value="2031-09-15"></label>' +
       '<label class="field">Residence permit <span class="eyebrow">optional</span><select id="residence"><option>None</option><option>Schengen area</option><option>United States</option></select></label>' +
     '</div><section class="notice"><b>Why we ask</b><br>Visa and transit rules can depend on citizenship, the passport you use, residence permits and travel dates.</section><div id="document-error"></div><div class="actions"><button class="button primary" data-action="show-routes">Show routes</button></div></section>', true);
@@ -202,7 +200,7 @@ function segmentCard(leg, index, editable) {
   const alternativeList = canChange && state.activeSegment === index ? alternativesFor(leg, index) : '';
   const description = leg.description || (cities[leg.from].name + ' → ' + cities[leg.to].name);
   return '<div class="segment"><b>' + modeBadge(leg.mode) + ' ' + description + '</b><br><span>' + fmtTime(leg.minutes) + ' · €' + leg.price + '</span>' +
-    (canChange ? '<button class="button" data-action="change-segment" data-index="' + index + '">Change</button>' : '') + alternativeList + '</div>';
+    (canChange ? '<button class="button" aria-expanded="' + (state.activeSegment === index) + '" data-action="change-segment" data-index="' + index + '">Change transport</button>' : '') + alternativeList + '</div>';
 }
 function optionsForLeg(leg) {
   const isCurrent = edge => edge.mode === leg.mode && edge.minutes === leg.minutes && edge.price === leg.price;
@@ -218,7 +216,7 @@ function alternativesFor(leg, index) {
     return '<button class="button ' + (active ? 'primary' : '') + '" data-action="pick-alternative" data-index="' + index + '" data-option="' + optionIndex + '">' +
       edge.mode + ' · €' + edge.price + ' · ' + fmtTime(edge.minutes) +
       (optionIndex === 0 ? ' · Current' : ' (' + (deltaPrice > 0 ? '+' : '') + '€' + deltaPrice + ', ' + (deltaTime < 0 ? '' : '+') + fmtTime(deltaTime) + ')') + '</button>';
-  }).join('') + '<button class="button primary" data-action="apply-alternative" data-index="' + index + '">Apply transport change</button></div>';
+  }).join('') + '<div class="actions"><button class="button primary" data-action="apply-alternative" data-index="' + index + '">Apply transport change</button><button class="button" data-action="close-transport">Close</button></div></div>';
 }
 function detailsView() {
   const route = state.selected;
@@ -266,6 +264,7 @@ document.addEventListener('click', event => {
   if (action === 'start-register') { state.authMode = 'register'; go('auth'); return; }
   if (action === 'start-login') { state.authMode = 'login'; go('auth'); return; }
   if (action === 'switch-auth') { state.authMode = state.authMode === 'register' ? 'login' : 'register'; render(); return; }
+  if (action === 'magic-link') { modal('Magic Link', 'Magic Link is the password-free fallback. The Supabase project and schema are preserved, but this static demo has no browser-safe project key configured, so it cannot honestly send an email yet. Use email and password here, or add the Supabase public configuration before enabling delivery.', '<button class="button primary" data-action="close-modal">I understand</button>'); return; }
   if (action === 'submit-account') {
     const email = document.querySelector('#account-email').value.trim().toLowerCase();
     const password = document.querySelector('#account-password').value;
@@ -306,7 +305,8 @@ document.addEventListener('click', event => {
     state.results = createResults(state.origin, state.destination); state.selected = clone(state.results[0]); go('results'); return;
   }
   if (action === 'open-route') { state.selected = clone(state.results[Number(element.dataset.index)]); state.savedRouteId = null; state.activeSegment = null; go('details'); return; }
-  if (action === 'change-segment') { state.activeSegment = Number(element.dataset.index); state.selectedAlternative = 0; render(); return; }
+  if (action === 'change-segment') { const index = Number(element.dataset.index); state.activeSegment = state.activeSegment === index ? null : index; state.selectedAlternative = state.activeSegment === null ? null : 0; render(); return; }
+  if (action === 'close-transport') { state.activeSegment = null; state.selectedAlternative = null; render(); return; }
   if (action === 'pick-alternative') { state.activeSegment = Number(element.dataset.index); state.selectedAlternative = Number(element.dataset.option); render(); return; }
   if (action === 'apply-alternative') {
     if (state.selectedAlternative === null) { toast('Choose a transport option first.'); return; }
