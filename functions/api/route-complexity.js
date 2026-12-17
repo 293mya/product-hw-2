@@ -1,6 +1,10 @@
+import { ASSESSMENT_JSON_SCHEMA, describeContent, parseAssessment, previewContent } from './lib/route-complexity-schema.mjs';
+
 const MAX_BODY_BYTES = 8_000;
 const MAX_REQUESTS_PER_MINUTE = 3;
 const RATE_WINDOW_SECONDS = 60;
+const MAX_AI_ATTEMPTS = 2;
+const AI_MODEL = 'liquid/lfm-3-1.7b:free';
 const ALLOWED_TRANSPORT = new Set(['taxi', 'bus', 'train', 'flight', 'ferry', 'walk']);
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
@@ -57,46 +61,9 @@ function promptFor(route) {
   return `Assess this international travel itinerary. Return only valid JSON with exactly these fields: score (integer 1-10), level (one of Low, Moderate, High, Very high), explanation (one concise sentence), risks (array of 2-4 concise strings), recommendations (array of 2-4 concise strings). Do not invent visa rules, prices, bookings, or medical advice. Explain operational travel complexity only.\n\nRoute data: ${JSON.stringify(route)}`;
 }
 
-function parseAssessment(content) {
-  if (content && typeof content === 'object' && !Array.isArray(content)) {
-    const objectValue = content.json ?? content.parsed ?? content.value ?? content.text ?? content.content ?? content;
-    if (typeof objectValue === 'string') return parseAssessment(objectValue);
-    return validateAssessment(objectValue);
-  }
-  const raw = (typeof content === 'string' ? content : Array.isArray(content) ? content.map(part => part?.text || '').join('') : '').trim();
-  const fenced = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-  const firstBrace = fenced.indexOf('{');
-  const lastBrace = fenced.lastIndexOf('}');
-  if (firstBrace === -1 || lastBrace <= firstBrace) throw new Error('Missing AI JSON');
-  return validateAssessment(JSON.parse(fenced.slice(firstBrace, lastBrace + 1)));
-}
-
-function validateAssessment(assessment) {
-  assessment.score = Number(assessment.score ?? assessment.complexityScore ?? assessment.complexity_score);
-  assessment.explanation = assessment.explanation ?? assessment.summary ?? assessment.reason ?? assessment.rationale;
-  assessment.risks = normaliseList(assessment.risks ?? assessment.keyRisks ?? assessment.key_risks);
-  assessment.recommendations = normaliseList(assessment.recommendations ?? assessment.tips ?? assessment.actions ?? assessment.nextSteps);
-  const levelAliases = { medium: 'Moderate', 'very high': 'Very high', low: 'Low', moderate: 'Moderate', high: 'High' };
-  assessment.level = levelAliases[String(assessment.level || '').trim().toLowerCase()] || assessment.level;
-  if (!isNumber(assessment.score, 1, 10)) throw new Error('Invalid AI score');
-  if (!['Low', 'Moderate', 'High', 'Very high'].includes(assessment.level)) throw new Error('Invalid AI level');
-  for (const key of ['explanation', 'risks', 'recommendations']) {
-    if (key === 'explanation' && (typeof assessment[key] !== 'string' || assessment[key].length > 500)) throw new Error('Invalid AI explanation');
-    if (key !== 'explanation' && (!Array.isArray(assessment[key]) || assessment[key].length < 1 || assessment[key].length > 4 || !assessment[key].every(item => typeof item === 'string' && item.length <= 240))) throw new Error('Invalid AI list');
-  }
-  return assessment;
-}
-
-function normaliseList(value) {
-  if (Array.isArray(value)) return value;
-  if (typeof value !== 'string') return value;
-  return value.split(/\n|;|\s•\s/).map(item => item.replace(/^[-*\d.\s]+/, '').trim()).filter(Boolean);
-}
-
 function responseShape(data) {
   const content = data?.choices?.[0]?.message?.content;
-  if (typeof content === 'string') return `content-string-${Math.min(content.length, 999)}`;
-  if (Array.isArray(content)) return `content-array-${content.length}`;
+  if (content !== undefined) return describeContent(content);
   if (data?.error) return 'provider-error-object';
   return `unexpected-${typeof content}`;
 }
@@ -123,11 +90,13 @@ export async function onRequestPost({ request, env }) {
   if (validationError) return json({ error: validationError }, 400);
   if (!env.OPENROUTER_API_KEY) return json({ error: 'AI service is not configured.' }, 503);
 
-  let upstream;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30_000);
-  try {
-    upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  let latestFailure = { model: null, finishReason: null, shape: 'not_called', parse: 'not_called' };
+  for (let attempt = 1; attempt <= MAX_AI_ATTEMPTS; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30_000);
+    let upstream;
+    try {
+      upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       signal: controller.signal,
       headers: {
@@ -137,34 +106,53 @@ export async function onRequestPost({ request, env }) {
         'x-title': 'Tripwise Route Complexity Assessment'
       },
       body: JSON.stringify({
-        model: 'openrouter/free',
+        model: AI_MODEL,
         temperature: 0.2,
-        max_tokens: 500,
+        reasoning: { enabled: false },
+        // This free reasoning model can consume the short budget before emitting its JSON.
+        // 1,200 keeps the response small while leaving enough room for the final schema output.
+        max_tokens: 1200,
+        response_format: { type: 'json_schema', json_schema: ASSESSMENT_JSON_SCHEMA },
         messages: [
           { role: 'system', content: 'You are a cautious travel-operations analyst. Follow the requested JSON schema exactly.' },
           { role: 'user', content: promptFor(route) }
         ]
       })
     });
-  } catch {
-    return json({ error: 'The AI provider could not be reached. Please try again.' }, 502);
-  } finally {
-    clearTimeout(timeout);
+    } catch (error) {
+      clearTimeout(timeout);
+      console.warn(JSON.stringify({ event: 'route_complexity_upstream_unreachable', attempt, model: AI_MODEL, message: String(error?.name || 'fetch_error') }));
+      return json({ error: 'The AI provider could not be reached. Please try again.' }, 502);
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (!upstream.ok) {
+      const errorText = await upstream.text();
+      const errorCode = String(errorText.match(/"(?:code|type)"\s*:\s*"([^"]+)"/)?.[1] || 'unknown').slice(0, 60);
+      console.warn(JSON.stringify({ event: 'route_complexity_upstream_error', attempt, model: AI_MODEL, status: upstream.status, errorCode, errorPreview: errorText.slice(0, 420) }));
+      return json({ error: 'The AI provider could not complete this assessment. Please try again later.' }, 502, { 'x-tripwise-ai-upstream-status': String(upstream.status), 'x-tripwise-ai-upstream-code': errorCode });
+    }
+    let data;
+    const choice = {};
+    try {
+      data = await upstream.json();
+      Object.assign(choice, data?.choices?.[0] || {});
+      const content = choice?.message?.content;
+      const assessment = parseAssessment(content);
+      console.log(JSON.stringify({ event: 'route_complexity_success', attempt, requestedModel: AI_MODEL, actualModel: data?.model || null, finishReason: choice.finish_reason || null, contentShape: responseShape(data), contentPreview: previewContent(content) }));
+      return json({ assessment }, 200, { 'x-tripwise-ai-model': String(data?.model || AI_MODEL).slice(0, 120), 'x-tripwise-ai-finish-reason': String(choice.finish_reason || 'unknown').slice(0, 40) });
+    } catch (error) {
+      latestFailure = { model: data?.model || AI_MODEL, finishReason: choice.finish_reason || null, shape: responseShape(data), parse: String(error?.code || error?.message || 'unknown').slice(0, 80) };
+      console.warn(JSON.stringify({ event: 'route_complexity_invalid_output', attempt, requestedModel: AI_MODEL, actualModel: latestFailure.model, finishReason: latestFailure.finishReason, contentShape: latestFailure.shape, contentPreview: previewContent(choice?.message?.content), parse: latestFailure.parse }));
+      if (attempt < MAX_AI_ATTEMPTS) continue;
+    }
   }
-  if (!upstream.ok) {
-    return json({ error: 'The AI provider could not complete this assessment. Please try again later.' }, 502);
-  }
-  let data;
-  try {
-    data = await upstream.json();
-    const assessment = parseAssessment(data?.choices?.[0]?.message?.content);
-    return json({ assessment });
-  } catch (error) {
-    return json({ error: 'The AI provider returned an unusable assessment. Please try again.' }, 502, {
-      'x-tripwise-ai-format': responseShape(data),
-      'x-tripwise-ai-parse': String(error?.message || 'unknown').slice(0, 80)
-    });
-  }
+  return json({ error: 'The AI provider returned an unusable assessment. Please try again.' }, 502, {
+    'x-tripwise-ai-model': String(latestFailure.model || AI_MODEL).slice(0, 120),
+    'x-tripwise-ai-finish-reason': String(latestFailure.finishReason || 'unknown').slice(0, 40),
+    'x-tripwise-ai-format': latestFailure.shape,
+    'x-tripwise-ai-parse': latestFailure.parse
+  });
 }
 
 export function onRequestGet() {
