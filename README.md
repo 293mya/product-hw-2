@@ -9,7 +9,7 @@ Tripwise is a travel route planner for comparing international trips before book
 - Route search for the supported demo cities, with fastest, cheapest, and balanced options.
 - Transport changes within a route and recalculated time and cost.
 - Travel-document and transit warnings. The app does not make immigration decisions.
-- Supabase email/password authentication, magic links, password reset, private profiles, and saved routes protected by Row Level Security.
+- Supabase email/password authentication, private profiles, and saved routes protected by Row Level Security.
 - A versioned visa-rule dataset and server-side route, account, and visa-check APIs for local development.
 
 ## Open the app
@@ -20,7 +20,7 @@ The current deployment is available at [https://tripwise-six-plum.vercel.app](ht
 
 The deployed client connects directly to Supabase. Create an account from the **Profile** screen, confirm the email if Supabase requests it, then save a traveller profile. Only the authenticated user can read or update their own profile. The public key in `dist/config.js` is a Supabase publishable client key; it is not a server secret.
 
-Before the first production review, apply both SQL files in `supabase/migrations/` through the Supabase SQL Editor. In **Authentication → URL Configuration**, set the Site URL and an allowed redirect URL to `https://tripwise-six-plum.vercel.app/**`. In **Authentication → Email**, configure a custom SMTP sender; Supabase's default SMTP is intentionally rate-limited and is unsuitable for reliable delivery.
+Before the first production review, apply both SQL files in `supabase/migrations/` through the Supabase SQL Editor. In **Authentication → URL Configuration**, set the Site URL and an allowed redirect URL to `https://tripwise-six-plum.vercel.app/**`. The free deployment uses password sign-in without mandatory email confirmation; add custom SMTP later if Magic Link or password-reset emails are required.
 
 ## Product logic
 
