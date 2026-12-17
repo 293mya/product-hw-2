@@ -58,8 +58,15 @@ function promptFor(route) {
 }
 
 function parseAssessment(content) {
-  const raw = typeof content === 'string' ? content.trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim() : '';
-  const assessment = JSON.parse(raw);
+  const raw = (typeof content === 'string' ? content : Array.isArray(content) ? content.map(part => part?.text || '').join('') : '').trim();
+  const fenced = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const firstBrace = fenced.indexOf('{');
+  const lastBrace = fenced.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace <= firstBrace) throw new Error('Missing AI JSON');
+  const assessment = JSON.parse(fenced.slice(firstBrace, lastBrace + 1));
+  assessment.score = Number(assessment.score);
+  const levelAliases = { medium: 'Moderate', 'very high': 'Very high', low: 'Low', moderate: 'Moderate', high: 'High' };
+  assessment.level = levelAliases[String(assessment.level || '').trim().toLowerCase()] || assessment.level;
   if (!isNumber(assessment.score, 1, 10)) throw new Error('Invalid AI score');
   if (!['Low', 'Moderate', 'High', 'Very high'].includes(assessment.level)) throw new Error('Invalid AI level');
   for (const key of ['explanation', 'risks', 'recommendations']) {
@@ -105,6 +112,7 @@ export async function onRequestPost({ request, env }) {
         model: 'openrouter/free',
         temperature: 0.2,
         max_tokens: 500,
+        response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: 'You are a cautious travel-operations analyst. Follow the requested JSON schema exactly.' },
           { role: 'user', content: promptFor(route) }
