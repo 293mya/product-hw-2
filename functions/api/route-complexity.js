@@ -127,8 +127,10 @@ export async function onRequestPost({ request, env }) {
       clearTimeout(timeout);
     }
     if (!upstream.ok) {
-      console.warn(JSON.stringify({ event: 'route_complexity_upstream_error', attempt, model: AI_MODEL, status: upstream.status }));
-      return json({ error: 'The AI provider could not complete this assessment. Please try again later.' }, 502);
+      const errorText = await upstream.text();
+      const errorCode = String(errorText.match(/"(?:code|type)"\s*:\s*"([^"]+)"/)?.[1] || 'unknown').slice(0, 60);
+      console.warn(JSON.stringify({ event: 'route_complexity_upstream_error', attempt, model: AI_MODEL, status: upstream.status, errorCode, errorPreview: errorText.slice(0, 420) }));
+      return json({ error: 'The AI provider could not complete this assessment. Please try again later.' }, 502, { 'x-tripwise-ai-upstream-status': String(upstream.status), 'x-tripwise-ai-upstream-code': errorCode });
     }
     let data;
     const choice = {};
