@@ -29,16 +29,20 @@
     button.disabled = true;
     button.textContent = 'Assessing…';
     status.innerHTML = '<p class="ai-loading">Analysing the selected route with AI…</p>';
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 35_000);
     try {
-      const response = await fetch('/api/route-complexity', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload()) });
+      const response = await fetch('/api/route-complexity', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload()), signal: controller.signal });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.assessment) throw new Error(data.error || 'Assessment failed.');
       status.innerHTML = renderAssessment(data.assessment);
       button.textContent = 'Assess again';
     } catch (error) {
-      status.innerHTML = `<p class="ai-error">${escapeHtml(error.message || 'AI assessment is temporarily unavailable. Please try again.')}</p>`;
+      const message = error?.name === 'AbortError' ? 'AI assessment took too long. Please try again.' : error.message || 'AI assessment is temporarily unavailable. Please try again.';
+      status.innerHTML = `<p class="ai-error">${escapeHtml(message)}</p>`;
       button.textContent = 'Try again';
     } finally {
+      window.clearTimeout(timeout);
       button.disabled = false;
     }
   });

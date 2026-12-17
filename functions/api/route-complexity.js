@@ -124,9 +124,12 @@ export async function onRequestPost({ request, env }) {
   if (!env.OPENROUTER_API_KEY) return json({ error: 'AI service is not configured.' }, 503);
 
   let upstream;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
     upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
+      signal: controller.signal,
       headers: {
         authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
         'content-type': 'application/json',
@@ -145,6 +148,8 @@ export async function onRequestPost({ request, env }) {
     });
   } catch {
     return json({ error: 'The AI provider could not be reached. Please try again.' }, 502);
+  } finally {
+    clearTimeout(timeout);
   }
   if (!upstream.ok) {
     return json({ error: 'The AI provider could not complete this assessment. Please try again later.' }, 502);
