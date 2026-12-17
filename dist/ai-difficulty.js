@@ -3,7 +3,7 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   let key = '', pending = false;
   async function assess() {
-    const result = document.querySelector('.route-list, .itinerary'); if (!result) { panel.remove(); key = ''; return; }
+    const result = document.querySelector('.old-route-list, .old-itinerary, .route-list, .itinerary'); if (!result) { panel.remove(); key = ''; return; }
     result.after(panel);
     if (typeof S === 'undefined' || typeof rs !== 'function') { panel.innerHTML = '<h2>✨ AI complexity</h2><p>AI assessment will appear here when the route is ready.</p>'; return; }
     const route = rs()[S.i] || rs()[0], from = c(S.q.a), to = c(S.q.b);
